@@ -33,7 +33,10 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     max_evidence_chars: int = 60000  # per agent call
 
-    # Seed admin (first start only)
+    # Seed organization and admin (first start only)
+    seed_org_name: str = "ControlLens"
+    seed_org_slug: str = "controllens"
+    seed_org_kind: str = "firm"  # firm | in_house
     seed_admin_email: str = "admin@controllens.local"
     seed_admin_password: str = "Admin#12345"
     seed_demo: bool = True

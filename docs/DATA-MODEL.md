@@ -6,6 +6,8 @@ All tables are defined in `backend/app/models.py` (SQLAlchemy 2). The same model
 
 ```mermaid
 erDiagram
+    ORGANIZATIONS ||--o{ USERS : employs
+    ORGANIZATIONS ||--o{ ENGAGEMENTS : owns
     USERS ||--o{ ENGAGEMENT_MEMBERS : "is member"
     ENGAGEMENTS ||--o{ ENGAGEMENT_MEMBERS : has
     ENGAGEMENTS ||--o{ SYSTEMS : "has in scope"
@@ -20,8 +22,17 @@ erDiagram
     CONTROLS ||--o{ SIGNOFFS : has
     USERS ||--o{ SIGNOFFS : signs
 
+    ORGANIZATIONS {
+        int id PK
+        string name
+        string slug UK
+        string kind "firm | in_house"
+        string status "active | suspended"
+    }
+
     ENGAGEMENTS {
         int id PK
+        int org_id FK
         string name
         string client
         string engagement_type
@@ -136,3 +147,25 @@ erDiagram
 | `operating_conclusion.operating` | `operating_effectively`, `not_operating_effectively`, `insufficient_evidence` |
 
 Each conclusion also stores `rationale`, `run_id`, `overrode_agent` and `confirmed_by`.
+
+
+## Tenancy
+
+`organizations` is the tenant. `users.org_id` and `engagements.org_id` point at it, and
+every other table hangs off an engagement or a control, so each record has exactly one
+owning organization.
+
+One organization is one customer account, and `kind` says what that account represents:
+
+| kind | Account is | `engagements.client` is |
+|---|---|---|
+| `firm` | an audit firm | the firm's client being audited |
+| `in_house` | a company auditing itself | that same company |
+
+`users.email` is unique across the whole database, so a person belongs to one
+organization. Letting someone sit in two would mean login has to take an organization as
+well as an email, which is a change to the sign-in flow, not just the schema.
+
+`audit_log.org_id` is nullable because rows written before organizations existed have no
+owning tenant. Their hashes were computed without one, so `verify_chain` checks those
+rows against the older hash format.

@@ -5,7 +5,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -99,6 +99,10 @@ if DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
+        # Unknown API paths must stay API errors; without this they fall through to
+        # the app shell and the caller gets index.html with a 200.
+        if full_path.startswith("api/"):
+            raise HTTPException(404, "Not found")
         f = DIST / full_path
         if full_path and f.is_file() and DIST in f.resolve().parents:
             return FileResponse(f)

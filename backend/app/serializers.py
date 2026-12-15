@@ -1,5 +1,5 @@
 from .models import (User, Engagement, System, Control, Evidence, Sample, AgentRun, ReviewNote,
-                     Exception_, SignOff, AuditLog)
+                     Exception_, SignOff, AuditLog, Organization)
 
 
 def _is_visual(e):
@@ -14,8 +14,13 @@ def request(r):
             "evidence_ids": r.evidence_ids or [], "created_at": r.created_at.isoformat()}
 
 
+def organization(o: Organization):
+    return {"id": o.id, "name": o.name, "slug": o.slug, "kind": o.kind, "status": o.status}
+
+
 def user(u: User):
-    return {"id": u.id, "email": u.email, "name": u.name, "role": u.role, "active": u.active}
+    return {"id": u.id, "org_id": u.org_id, "email": u.email, "name": u.name, "role": u.role,
+            "active": u.active}
 
 
 def system(s: System):
@@ -23,7 +28,7 @@ def system(s: System):
 
 
 def engagement(e: Engagement, stats: dict | None = None):
-    d = {"id": e.id, "name": e.name, "client": e.client, "engagement_type": e.engagement_type,
+    d = {"id": e.id, "org_id": e.org_id, "name": e.name, "client": e.client, "engagement_type": e.engagement_type,
          "period_start": e.period_start.isoformat(), "period_end": e.period_end.isoformat(),
          "status": e.status, "created_at": e.created_at.isoformat()}
     if stats is not None:

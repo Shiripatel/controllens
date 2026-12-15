@@ -22,6 +22,7 @@ from ..library import FREQUENCIES
 from ..models import (EvidenceRequest, Control, Evidence, Sample, AgentRun, ReviewNote, Exception_, SignOff, User,
                       AuditLog)
 from ..sampling import determine_test_type, sample_size, parse_population, select
+from ..storage import control_dir
 from ..security import current_user, check_engagement_access, ROLE_RANK
 
 router = APIRouter(tags=["controls"])
@@ -158,7 +159,7 @@ async def upload(cid: int, bg: BackgroundTasks, file: UploadFile = File(...), pu
     sha = hashlib.sha256(raw).hexdigest()
     if db.query(Evidence).filter_by(control_id=cid, sha256=sha, deleted=False).first():
         raise HTTPException(409, "This exact file is already attached to this control")
-    folder = Path(settings.storage_dir) / str(c.engagement_id) / str(cid)
+    folder = control_dir(c.engagement.org_id, c.engagement_id, cid)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{sha[:16]}_{fname}"
     path.write_bytes(raw)

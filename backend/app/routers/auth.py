@@ -10,7 +10,7 @@ from .. import audit, serializers as S
 from ..db import get_db
 from ..models import User, ROLES
 from ..security import (hash_password, verify_password, create_token, current_user, require_role,
-                        validate_password_strength)
+                        validate_password_strength, org_user)
 
 router = APIRouter(tags=["auth"])
 MAX_FAILED = 5
@@ -42,12 +42,12 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     u.failed_logins, u.locked_until = 0, None
     audit.log(db, u, "auth.login", "user", u.id)
     db.commit()
-    return {"token": create_token(u), "user": S.user(u)}
+    return {"token": create_token(u), "user": S.user(u), "organization": S.organization(u.org)}
 
 
 @router.get("/auth/me")
 def me(user: User = Depends(current_user)):
-    return S.user(user)
+    return dict(S.user(user), organization=S.organization(user.org))
 
 
 class UserIn(BaseModel):
@@ -79,8 +79,8 @@ class UserPatch(BaseModel):
 
 
 @router.get("/users")
-def list_users(db: Session = Depends(get_db), _: User = Depends(current_user)):
-    return [S.user(u) for u in db.query(User).order_by(User.name)]
+def list_users(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return [S.user(u) for u in db.query(User).filter(User.org_id == user.org_id).order_by(User.name)]
 
 
 @router.post("/users", status_code=201)
@@ -89,7 +89,8 @@ def create_user(body: UserIn, db: Session = Depends(get_db), admin: User = Depen
     email = body.email.lower()
     if db.query(User).filter_by(email=email).first():
         raise HTTPException(409, "A user with this email already exists")
-    u = User(email=email, name=body.name, role=body.role, password_hash=hash_password(body.password))
+    u = User(org_id=admin.org_id, email=email, name=body.name, role=body.role,
+             password_hash=hash_password(body.password))
     db.add(u)
     db.flush()
     audit.log(db, admin, "user.created", "user", u.id, {"email": email, "role": body.role})
@@ -100,9 +101,7 @@ def create_user(body: UserIn, db: Session = Depends(get_db), admin: User = Depen
 @router.patch("/users/{uid}")
 def update_user(uid: int, body: UserPatch, db: Session = Depends(get_db),
                 admin: User = Depends(require_role("admin"))):
-    u = db.get(User, uid)
-    if not u:
-        raise HTTPException(404, "User not found")
+    u = org_user(db, admin, uid)
     changes = body.model_dump(exclude_none=True)
     if "role" in changes and changes["role"] not in ROLES:
         raise HTTPException(422, "Invalid role")

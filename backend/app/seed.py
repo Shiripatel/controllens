@@ -10,8 +10,9 @@ from . import audit
 from .config import get_settings
 from .extraction import extract
 from .library import LIBRARY
-from .models import User, Engagement, EngagementMember, System, Control, Evidence
+from .models import User, Engagement, EngagementMember, System, Control, Evidence, Organization, ORG_KINDS
 from .security import hash_password
+from .storage import control_dir
 
 settings = get_settings()
 
@@ -59,10 +60,10 @@ RITM0011230,HNGUYEN,2026-08-15,2026-08-18,2026-08-18,2026-08-19,JLEE,Z_AR_CLERK,
 """
 
 
-def _add_file(db, c: Control, name, content: str, purpose, user):
+def _add_file(db, c: Control, name, content: str, purpose, user, org_id: int):
     raw = content.encode()
     sha = hashlib.sha256(raw).hexdigest()
-    folder = Path(settings.storage_dir) / str(c.engagement_id) / str(c.id)
+    folder = control_dir(org_id, c.engagement_id, c.id)
     folder.mkdir(parents=True, exist_ok=True)
     p = folder / f"{sha[:16]}_{name}"
     p.write_bytes(raw)
@@ -75,23 +76,29 @@ def _add_file(db, c: Control, name, content: str, purpose, user):
 def run(db: Session):
     if db.query(User).count():
         return
-    admin = User(email=settings.seed_admin_email.lower(), name="Administrator", role="admin",
-                 password_hash=hash_password(settings.seed_admin_password))
+    kind = settings.seed_org_kind if settings.seed_org_kind in ORG_KINDS else "firm"
+    org = Organization(name=settings.seed_org_name, slug=settings.seed_org_slug.lower(), kind=kind)
+    db.add(org)
+    db.flush()
+    admin = User(org_id=org.id, email=settings.seed_admin_email.lower(), name="Administrator",
+                 role="admin", password_hash=hash_password(settings.seed_admin_password))
     db.add(admin)
     db.flush()
-    audit.log(db, None, "system.seeded", "user", admin.id, {"admin": admin.email})
+    audit.log(db, None, "system.seeded", "user", admin.id,
+              {"admin": admin.email, "organization": org.slug}, org_id=org.id)
     if not settings.seed_demo:
         db.commit()
         return
     users = []
     for email, name, role in DEMO_USERS:
-        u = User(email=email, name=name, role=role, password_hash=hash_password(DEMO_PASSWORD))
+        u = User(org_id=org.id, email=email, name=name, role=role,
+                 password_hash=hash_password(DEMO_PASSWORD))
         db.add(u)
         users.append(u)
     db.flush()
     mgr, prep, rev = users
-    e = Engagement(name="FY2026 SOX ITGC", client="Acme Corp", period_start=date(2026, 1, 1),
-                   period_end=date(2026, 12, 31), created_by=mgr.id)
+    e = Engagement(org_id=org.id, name="FY2026 SOX ITGC", client="Acme Corp",
+                   period_start=date(2026, 1, 1), period_end=date(2026, 12, 31), created_by=mgr.id)
     db.add(e)
     db.flush()
     for u in (mgr, prep, rev):
@@ -111,9 +118,9 @@ def run(db: Session):
         db.add(c)
         db.flush()
         first = first or c
-    _add_file(db, first, "Access_Management_Policy_v3.2.txt", POLICY, "design", prep)
-    _add_file(db, first, "APD-01_Walkthrough_RITM0010231.txt", WALKTHROUGH, "design", prep)
-    _add_file(db, first, "SAP_new_users_FY26.csv", POPULATION, "population", prep)
-    _add_file(db, first, "ServiceNow_access_tickets_FY26.csv", TICKETS, "operating", prep)
-    audit.log(db, None, "system.demo_seeded", "engagement", e.id, {}, engagement_id=e.id)
+    _add_file(db, first, "Access_Management_Policy_v3.2.txt", POLICY, "design", prep, org.id)
+    _add_file(db, first, "APD-01_Walkthrough_RITM0010231.txt", WALKTHROUGH, "design", prep, org.id)
+    _add_file(db, first, "SAP_new_users_FY26.csv", POPULATION, "population", prep, org.id)
+    _add_file(db, first, "ServiceNow_access_tickets_FY26.csv", TICKETS, "operating", prep, org.id)
+    audit.log(db, None, "system.demo_seeded", "engagement", e.id, {}, engagement_id=e.id, org_id=org.id)
     db.commit()

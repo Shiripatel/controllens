@@ -18,6 +18,7 @@ from ..config import get_settings
 from ..db import SessionLocal, get_db
 from ..models import JournalBatch, JournalEntry, User
 from ..security import ROLE_RANK, current_user
+from ..storage import engagement_dir
 from .engagements import get_engagement
 
 router = APIRouter(tags=["journals"])
@@ -61,7 +62,7 @@ def _ingest(db: Session, eid: int, user: User, raw: bytes, filename: str) -> Jou
     except J.LedgerError as e:
         raise HTTPException(422, str(e))
     sha = hashlib.sha256(raw).hexdigest()
-    folder = Path(settings.storage_dir) / str(eid) / "ledgers"
+    folder = engagement_dir(user.org_id, eid) / "ledgers"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{sha[:16]}_{filename}"
     path.write_bytes(raw)

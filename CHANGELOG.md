@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Multi-tenancy: an `organizations` table is now the tenant, supporting both audit firms
+  (many client engagements) and companies auditing themselves (`kind` = `firm` | `in_house`)
+- Tenant isolation enforced in `security.check_engagement_access()`, which every
+  engagement, control and evidence route already funnels through; records in another
+  organization return 404 so ids cannot be probed
+- Org scoping on the queries that take no engagement id: user lists, engagement lists,
+  "My work", engagement members, CSV preparer names and the audit log
+- `org_id` on every audit row, covered by the hash chain; rows written before this change
+  verify against the previous hash format
+- Per-organization evidence storage at `<storage_dir>/org_<org_id>/...`
+- Tokens carry their organization: a user moved between organizations has to sign in
+  again, and suspending an organization locks out its users
+- `tests/test_tenancy.py` — 33 cross-tenant isolation tests
+- Database migration 0003, which moves existing data into one default organization
+
+### Changed
+- `/auth/login` and `/auth/me` now return the signed-in organization; the sidebar shows it
+- `CL_SEED_ORG_NAME`, `CL_SEED_ORG_SLUG` and `CL_SEED_ORG_KIND` set the first organization
+
 ## [1.4.0] - 2026-11-17
 
 ### Added

@@ -12,7 +12,7 @@ from ..db import get_db
 from ..library import LIBRARY, LIBRARY_BY_REF, DOMAINS, FREQUENCIES
 from ..models import (Evidence, EvidenceRequest, SignOff, Engagement, EngagementMember, System, Control, User, Exception_, ReviewNote,
                       STATUSES)
-from ..security import current_user, require_role, check_engagement_access
+from ..security import current_user, require_role, check_engagement_access, org_user
 
 router = APIRouter(tags=["engagements"])
 
@@ -57,7 +57,7 @@ def _stats(db, e: Engagement):
 
 @router.get("/engagements")
 def list_engagements(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    q = db.query(Engagement)
+    q = db.query(Engagement).filter(Engagement.org_id == user.org_id)
     if user.role not in ("admin", "manager"):
         q = q.join(EngagementMember).filter(EngagementMember.user_id == user.id)
     return [S.engagement(e, _stats(db, e)) for e in q.order_by(Engagement.created_at.desc())]
@@ -80,7 +80,7 @@ class EngagementIn(BaseModel):
 @router.post("/engagements", status_code=201)
 def create_engagement(body: EngagementIn, db: Session = Depends(get_db),
                       user: User = Depends(require_role("manager"))):
-    e = Engagement(**body.model_dump(), created_by=user.id)
+    e = Engagement(**body.model_dump(), org_id=user.org_id, created_by=user.id)
     db.add(e)
     db.flush()
     db.add(EngagementMember(engagement_id=e.id, user_id=user.id))
@@ -125,9 +125,7 @@ class MemberIn(BaseModel):
 def add_member(eid: int, body: MemberIn, db: Session = Depends(get_db),
                user: User = Depends(require_role("manager"))):
     e = get_engagement(db, eid, user, write=True)
-    u = db.get(User, body.user_id)
-    if not u:
-        raise HTTPException(404, "User not found")
+    u = org_user(db, user, body.user_id)
     if not db.query(EngagementMember).filter_by(engagement_id=eid, user_id=u.id).first():
         db.add(EngagementMember(engagement_id=eid, user_id=u.id))
         audit.log(db, user, "engagement.member_added", "engagement", eid, {"user": u.email}, engagement_id=eid)
@@ -264,7 +262,7 @@ def list_controls(eid: int, db: Session = Depends(get_db), user: User = Depends(
 @router.get("/engagements/{eid}/export.csv")
 def export_csv(eid: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     e = get_engagement(db, eid, user)
-    users = {u.id: u.name for u in db.query(User)}
+    users = {u.id: u.name for u in db.query(User).filter(User.org_id == user.org_id)}
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["Ref", "Domain", "Title", "System", "Frequency", "Nature", "Risk", "Status",
@@ -289,7 +287,8 @@ def export_csv(eid: int, db: Session = Depends(get_db), user: User = Depends(cur
 def my_work(db: Session = Depends(get_db), user: User = Depends(current_user)):
     """What needs this user's attention, across the engagements they can open."""
     from ..security import ROLE_RANK
-    q = db.query(Control).join(Engagement, Engagement.id == Control.engagement_id).filter(Engagement.status == "active")
+    q = (db.query(Control).join(Engagement, Engagement.id == Control.engagement_id)
+         .filter(Engagement.org_id == user.org_id, Engagement.status == "active"))
     if user.role not in ("admin", "manager"):
         q = q.join(EngagementMember, EngagementMember.engagement_id == Engagement.id).filter(
             EngagementMember.user_id == user.id)

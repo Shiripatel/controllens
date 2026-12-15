@@ -2,6 +2,48 @@
 
 ControlLens holds audit evidence and sign-offs, so it has to meet the same standards it tests. This page covers what is built in and what is still to do.
 
+## Tenant isolation
+
+Each customer is an `organization`. Users and engagements carry `org_id`, and everything
+else belongs to an engagement or a control, so every record has one owning tenant.
+
+Isolation is enforced in **one place**: `security.check_engagement_access()`. Every route
+that touches an engagement, control, evidence file, agent run, review note, exception,
+sign-off or journal resolves its record and then calls that function, which refuses the
+request when `engagement.org_id != user.org_id`. Adding a route that follows the same
+pattern is covered automatically; a route that queries a table directly is not, and the
+few that do are listed below.
+
+| Query with no engagement or control id | Scoped by |
+|---|---|
+| `GET /engagements` | `Engagement.org_id` filter |
+| `GET /me/work` | `Engagement.org_id` filter |
+| `GET /users`, `POST /users`, `PATCH /users/{id}` | `User.org_id` filter / `security.org_user()` |
+| `POST /engagements/{id}/members` | `security.org_user()` |
+| `GET /engagements/{id}/export.csv` (preparer names) | `User.org_id` filter |
+| `GET /audit` | `AuditLog.org_id` filter |
+
+Two details that matter:
+
+- **Another tenant's record returns 404, not 403.** A 403 would confirm that the id
+  exists, which is enough to map another customer's data. Request-body validation runs
+  before the handler, so an invalid body returns 422 for a real id and an invented one
+  alike; `test_tenancy.py` checks that these two cases cannot be told apart.
+- **A token carries its organization.** If a user is moved between organizations, tokens
+  issued before the move stop working rather than keeping access to the old tenant.
+  Suspending an organization locks out every one of its users at the next request.
+
+`GET /audit/verify` checks the hash chain end to end across all organizations, because
+each row's hash covers the row before it whoever wrote it. It returns a verdict and the
+id of the first bad row, never any tenant's content.
+
+Uploaded evidence is stored under `<storage_dir>/org_<org_id>/<engagement_id>/<control_id>/`,
+so one tenant's files can be backed up, exported or deleted without touching another's.
+
+`tests/test_tenancy.py` holds the isolation tests: a second organization that tries to
+read and write the first one's engagements, controls, evidence, runs, journals, users and
+audit rows, and is refused on each.
+
 ## Roles
 
 | Role | Can do |

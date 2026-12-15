@@ -30,6 +30,11 @@ function Shell({ children }: { children: ReactNode }) {
     <div className={`shell ${compact ? "compact" : ""}`}>
       <aside className="side">
         <div className="brand"><span className="logo">◎</span><span className="lbl"> ControlLens</span></div>
+        {user.organization && (
+          <div className="org lbl" title={`Signed in to ${user.organization.name}`}>
+            {user.organization.name}
+          </div>
+        )}
         <nav>
           <NavLink to="/home" title="My work"><span className="ico">⌂</span><span className="lbl">My work</span></NavLink>
           <NavLink to="/engagements" title="Engagements"><span className="ico">▦</span><span className="lbl">Engagements</span></NavLink>

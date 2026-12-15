@@ -15,7 +15,7 @@ router = APIRouter(tags=["audit"])
 def list_audit(engagement_id: int | None = None, action: str | None = None, limit: int = 200,
                before_id: int | None = None, db: Session = Depends(get_db),
                user: User = Depends(current_user)):
-    q = db.query(AuditLog)
+    q = db.query(AuditLog).filter(AuditLog.org_id == user.org_id)
     if engagement_id:
         get_engagement(db, engagement_id, user)
         q = q.filter_by(engagement_id=engagement_id)
@@ -30,4 +30,10 @@ def list_audit(engagement_id: int | None = None, action: str | None = None, limi
 
 @router.get("/audit/verify")
 def verify(db: Session = Depends(get_db), _: User = Depends(require_role("manager"))):
+    """Verify the whole hash chain.
+
+    The chain spans every organization by design: each row's hash covers the row
+    before it, whoever wrote it, so it can only be checked end to end. The result
+    is a verdict and the id of the first bad row, never any tenant's content.
+    """
     return verify_chain(db)

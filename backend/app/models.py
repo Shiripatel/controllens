@@ -14,6 +14,12 @@ def now():
 
 ROLES = ("admin", "manager", "reviewer", "preparer", "viewer")
 
+# What one tenant account represents.
+#   firm     - an audit firm running engagements for many clients
+#   in_house - a company running its own SOX / internal audit programme on itself
+ORG_KINDS = ("firm", "in_house")
+ORG_STATUSES = ("active", "suspended")
+
 # Control workflow states, in order
 STATUSES = [
     "not_started",
@@ -22,9 +28,30 @@ STATUSES = [
 ]
 
 
+class Organization(Base):
+    """A tenant. Every user, engagement and all their child records belong to exactly one.
+
+    Isolation is enforced in security.check_engagement_access, which every engagement,
+    control and evidence route funnels through, plus explicit org filters on the few
+    queries that do not take an engagement or control id.
+    """
+    __tablename__ = "organizations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="firm")  # firm | in_house
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | suspended
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    users: Mapped[list["User"]] = relationship(back_populates="org")
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), index=True)
+    # Globally unique: one person belongs to one organization. Revisit if a user
+    # ever needs to sit in two tenants, which also means login has to take a slug.
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), default="preparer")
@@ -34,10 +61,13 @@ class User(Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
+    org: Mapped[Organization] = relationship(back_populates="users")
+
 
 class Engagement(Base):
     __tablename__ = "engagements"
     id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), index=True)
     name: Mapped[str] = mapped_column(String(255))
     client: Mapped[str] = mapped_column(String(255))
     engagement_type: Mapped[str] = mapped_column(String(50), default="SOX ITGC")
@@ -50,6 +80,7 @@ class Engagement(Base):
     systems: Mapped[list["System"]] = relationship(back_populates="engagement", cascade="all, delete-orphan")
     controls: Mapped[list["Control"]] = relationship(back_populates="engagement", cascade="all, delete-orphan")
     members: Mapped[list["EngagementMember"]] = relationship(cascade="all, delete-orphan")
+    org: Mapped[Organization] = relationship()
 
 
 class EngagementMember(Base):
@@ -264,6 +295,7 @@ class AuditLog(Base):
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(primary_key=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    org_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     user_email: Mapped[str] = mapped_column(String(255), default="system")
     action: Mapped[str] = mapped_column(String(60))

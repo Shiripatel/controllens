@@ -1,5 +1,10 @@
 // Thin API client. Token is kept in sessionStorage (cleared when the tab closes).
-export type User = { id: number; email: string; name: string; role: string; active: boolean };
+export type Organization = { id: number; name: string; slug: string; kind: "firm" | "in_house"; status: string };
+export type User = {
+  id: number; org_id: number; email: string; name: string; role: string; active: boolean;
+  /** Present on /auth/me and the login response; absent on users listed in a table. */
+  organization?: Organization;
+};
 
 const TOKEN_KEY = "cl_token";
 export const auth = {
