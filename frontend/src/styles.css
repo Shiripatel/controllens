@@ -576,3 +576,63 @@ ol.live li.running { color: var(--accent); }
 .je.with-detail .je-rules { display: none; }
 .je.with-detail .je-list th:nth-child(6), .je.with-detail .je-list td:nth-child(6), .je.with-detail .je-list th:nth-child(7), .je.with-detail .je-list td:nth-child(7) { display: none; }
 .je-list .toolbar input { flex: 1; min-width: 180px; width: auto; }
+
+
+/* Shared application navigation and dashboard */
+.shell, .shell.compact { display:block; background:#f5f7fa; }
+.shell .side, .shell.compact .side { position:static; flex-direction:row; align-items:center; height:auto; padding:10px 3%; gap:24px; background:#10283c; color:white; flex-wrap:wrap; }
+.shell .side .brand { color:white; padding:0; font-size:18px; font-weight:600; }
+.shell .side .logo { color:#72dfc7; }
+.shell .side nav, .shell .side-foot { flex-direction:row; align-items:center; margin:0; }
+.shell .side-foot { margin-left:auto; }
+.shell .side nav a, .shell .side-foot .ghost, .shell .side .me-role, .shell .side .me-name { color:#dae5f0; }
+.shell .side nav a.active,.shell .side nav a:hover { background:#25465d; color:white; }
+.shell .side .ico { display:none; }
+.shell .side .lbl { display:block; }
+.shell .side-foot .ghost { border-color:#547087; }
+.shell .side .ai-pill { background:#203f53; color:#abebdf; border:none; }
+.shell .main { background:white; }
+.shell .main:has(.home) { background:transparent; }
+.shell .home { margin:auto; max-width:1480px; padding:32px 4%; gap:22px; color:#152f45; }
+.home h1 { font-size:28px; letter-spacing:-.8px; margin:0 0 4px; }
+.home h2 { font-size:17px; font-weight:600; margin:0; }
+.cl-head,.cl-select,.cl-body,.cl-result { display:flex; align-items:center; gap:12px; }
+.cl-head,.cl-body { justify-content:space-between; flex-wrap:wrap; }
+.cl-select { flex-wrap:wrap; max-width:100%; }
+.cl-select select { width:auto; max-width:min(100%,290px); background:white; border-color:#d6dfe7; }
+.cl-charts { display:grid; grid-template-columns:minmax(370px, 2fr) minmax(0,3fr); gap:18px; }
+.cl-panel,.home .work-grid { background:white; border:1px solid #dce3eb; border-radius:12px; padding:22px; min-width:0; }
+.cl-panel { display:flex; flex-direction:column; gap:14px; }
+.cl-panel small { color:#576e83; font-size:12px; }
+.cl-body { flex:1; justify-content:space-evenly; }
+.cl-ring { width:148px; height:148px; border-radius:50%; padding:15px; display:block; }
+.cl-ring span { display:flex; flex-direction:column; justify-content:center; background:white; height:100%; border-radius:50%; color:#52647a; font-size:12px; }
+.cl-ring strong { font-size:30px; color:#142f47; line-height:1.25; }
+.cl-key { flex:1; min-width:145px; max-width:240px; }
+.cl-key button { display:flex; align-items:center; gap:9px; color:#344c64; width:100%; background:white; padding:9px; border:none; }
+.cl-key i { width:9px; height:9px; border-radius:3px; }
+.cl-key b { margin-left:auto; }
+.cl-key button:hover,.cl-result:hover { background:#eef5fa; }
+.cl-scroll { overflow:auto; margin:auto 0; }
+.cl-grid { display:grid; grid-template-columns:1.7fr repeat(4,1fr); align-items:center; gap:5px; min-width:480px; margin-bottom:5px; font-size:12px; }
+.cl-grid:first-child { text-align:center; color:#5a7287; }
+.cl-grid span:first-child { text-align:left; }
+.cl-grid button { border:0; border-radius:4px; height:35px; font-weight:600; }
+.cl-grid button:enabled:hover,.cl-ring:hover { outline:2px solid #327fba; }
+.cl-result { padding:10px; border-top:1px solid #e2eaf0; font-size:13px; }
+.cl-result span { flex:1; }
+.home .page-head { margin:6px 0 -10px; }
+@media(max-width:1120px){
+  .shell .side { gap:12px; }
+  .shell .side nav { order:3; width:100%; overflow:auto; white-space:nowrap; }
+  .cl-charts { grid-template-columns:1fr; }
+}
+@media(max-width:650px){
+  .shell .side .me,.shell .side .ai-pill { display:none; }
+  .home .cl-panel,.home .work-grid { padding:14px; }
+  .cl-head,.cl-select { align-items:stretch; flex-direction:column; }
+  .cl-select select { max-width:100%; }
+  .cl-ring { width:114px; height:114px; padding:11px; }
+  .cl-ring strong { font-size:23px; }
+}
+.shell .side-foot button.ghost { background:#203f53; color:white; }

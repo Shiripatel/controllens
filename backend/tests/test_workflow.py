@@ -185,3 +185,14 @@ def test_audit_chain_and_tamper_detection(client, H):
         db.commit()
     v = client.get("/api/audit/verify", headers=H["mgr"]).json()
     assert not v["valid"] and v["broken_at_id"] is not None
+
+
+@pytest.mark.parametrize("role", ["prep", "rev", "mgr"])
+def test_dashboard_controls(client, H, role):
+    response = client.get("/api/me/work", headers=H[role])
+    assert response.status_code == 200
+    controls = response.json()["controls"]
+    assert len({c["id"] for c in controls}) == len(controls)
+    assert all(c["domain"] and isinstance(c["mine"], bool) for c in controls)
+    if role == "prep":
+        assert apd01(client, H)["id"] in {c["id"] for c in controls}

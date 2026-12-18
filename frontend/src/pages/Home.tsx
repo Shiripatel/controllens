@@ -1,3 +1,4 @@
+import Progress from "./Progress";
 import { Link } from "react-router-dom";
 import { api, label } from "../api";
 import { can, useUser } from "../App";
@@ -29,8 +30,9 @@ export default function Home() {
   const total = w.to_prepare.length + w.to_review.length + w.notes.length + w.requests.length;
   return (
     <div className="page home">
+      <Progress controls={w.controls ?? []} />
       <div className="page-head">
-        <div><h1>My work</h1><p className="muted">{total === 0 ? "Nothing is waiting for you right now." : `${total} item(s) need your attention, ${user.name.split(" ")[0]}.`}</p></div>
+        <div><h2>My work</h2><p className="muted">{total === 0 ? "No pending actions across active engagements." : `${total} pending across all active engagements for ${user.name.split(" ")[0]}.`}</p></div>
         <Link to="/engagements"><button className="ghost">All engagements</button></Link>
       </div>
       <div className="work-grid">

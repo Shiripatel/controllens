@@ -320,5 +320,7 @@ def my_work(db: Session = Depends(get_db), user: User = Depends(current_user)):
                 for r in db.query(EvidenceRequest).filter(EvidenceRequest.control_id.in_(ids), EvidenceRequest.status == "open")
                 .order_by(EvidenceRequest.due_date.is_(None), EvidenceRequest.due_date, EvidenceRequest.id)
                 if by_id[r.control_id].preparer_id == user.id]
-    return {"to_prepare": to_prepare[:100], "to_review": to_review[:100], "waiting": waiting[:100],
+    # Chart totals include finished controls and never depend on capped action queues.
+    dashboard = [item(c, domain=c.domain, mine=c.id in mine) for c in controls]
+    return {"controls": dashboard, "to_prepare": to_prepare[:100], "to_review": to_review[:100], "waiting": waiting[:100],
             "notes": notes[:50], "requests": requests[:50]}

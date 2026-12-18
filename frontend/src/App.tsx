@@ -28,10 +28,10 @@ function Shell({ children }: { children: ReactNode }) {
   if (!user) return <Navigate to="/login" />;
   return (
     <div className={`shell ${compact ? "compact" : ""}`}>
-      <aside className="side">
+      <header className="side">
         <div className="brand"><span className="logo">◎</span><span className="lbl"> ControlLens</span></div>
         <nav>
-          <NavLink to="/home" title="My work"><span className="ico">⌂</span><span className="lbl">My work</span></NavLink>
+          <NavLink to="/home" title="Dashboard"><span className="ico">⌂</span><span className="lbl">Dashboard</span></NavLink>
           <NavLink to="/engagements" title="Engagements"><span className="ico">▦</span><span className="lbl">Engagements</span></NavLink>
           <NavLink to="/library" title="Control library"><span className="ico">☰</span><span className="lbl">Control library</span></NavLink>
           {can(user, "manager") && <NavLink to="/audit" title="Audit trail"><span className="ico">⛨</span><span className="lbl">Audit trail</span></NavLink>}
@@ -49,7 +49,7 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           <button className="ghost sm" onClick={() => { auth.set(null); setUser(null); nav("/login"); }} title="Sign out"><span className="ico">⏻</span><span className="lbl">Sign out</span></button>
         </div>
-      </aside>
+      </header>
       <main className="main">{children}</main>
     </div>
   );
