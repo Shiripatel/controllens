@@ -3,14 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { api, fmtDate, label } from "../api";
 import { can, useUser } from "../App";
-import { Badge, Empty, ErrorBox, Loading, Modal, Tabs, useAction, useLoad } from "../components/ui";
+import { Badge, Empty, ErrorBox, Loading, Modal, useAction, useLoad } from "../components/ui";
 import { Activity } from "./Engagement";
 import { Citations, EvidenceBody, EvidenceDock, EvidenceTab, RequestsTab } from "./Extras";
-
-const FLOW = [
-  ["not_started", "Not started"], ["design_in_progress", "Design"], ["design_prepared", "Design prepared"], ["design_reviewed", "Design reviewed"],
-  ["operating_in_progress", "Operating"], ["operating_prepared", "Operating prepared"], ["operating_reviewed", "Complete"],
-];
 
 const AGENTS = [
   { key: "design", name: "Design Effectiveness", desc: "Checks that the control is designed well for the risk and was actually put in place.", needs: "Policy, procedure and walkthrough evidence" },
@@ -33,13 +28,13 @@ export default function ControlWorkspace() {
   const [notes, reloadNotes] = useLoad<any[]>(() => api.get(`/controls/${cid}/notes`), [cid]);
   const [tab, setTab] = useState("agents");
   const [agent, setAgent] = useState<string | null>(null);
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [leftOpen, setLeftOpen] = useState(false);
+  const [rightOpen, setRightOpen] = useState(false);
   const [viewing, setViewing] = useState<{ id: number; excerpt?: string } | null>(null);
   const user = useUser();
   const search = useLocation().search;
   useEffect(() => {
-    chooseAgent(null);
+    chooseAgent(null); setLeftOpen(false); setRightOpen(false);
     const view = new URLSearchParams(search).get("view");
     setTab(view === "requests" ? "requests" : "agents");
     setAgent(view === "design" || view === "operating" ? view : null);
@@ -48,7 +43,13 @@ export default function ControlWorkspace() {
   if (err) return <ErrorBox msg={err} />;
   if (fileError) return <ErrorBox msg={fileError} />;
   if (!c || !evidence || !notes || String(c.id) !== cid) return <Loading />;
-  const idx = FLOW.findIndex(([k]) => k === c.status);
+  const current = tab === "agents" ? agent || "overview" : tab;
+  const go = (key:string) => {
+    setViewing(null); setRightOpen(false); setLeftOpen(false);
+    const test = key==="design" || key==="operating";
+    setTab(test || key==="overview" ? "agents" : key);
+    setAgent(test ? key : null);
+  };
   const locked = c.engagement.status !== "active" || user.role === "viewer";
   const openNotes = notes.filter((n) => n.status !== "closed").length;
   const refresh = () => { reload(); reloadEv(); reloadNotes(); setRailTick((t) => t + 1); };
@@ -59,7 +60,7 @@ export default function ControlWorkspace() {
   const showLeft = leftOpen && !viewing;
   return (
     <EvidenceDock.Provider value={setViewing}>
-    <div className="page ws-page">
+    <div className="page ws-page guided">
       <div className="ws-head">
         <div>
           <div className="crumbs"><Link to="/engagements">Engagements</Link> / <Link to={`/engagements/${c.engagement.id}`}>{c.engagement.client} — {c.engagement.name}</Link> / {c.ref}</div>
@@ -70,31 +71,23 @@ export default function ControlWorkspace() {
           <ControlNav c={c} />
         </div>
       </div>
-      {locked && <div className="banner warn">Engagement is {c.engagement.status}; this control is read-only.</div>}
-      <NextStep c={c} evidence={evidence} notes={notes} user={user} locked={locked} tick={railTick}
-        goTab={(t: string) => { setTab(t); setAgent(null); }} openAgent={openAgent} startAgent={startAgent} />
-      <div className="stepper">
-        {FLOW.map(([k, l], i) => <div key={k} className={`st ${i < idx ? "done" : i === idx ? "now" : ""}`}><span className="dot" />{l}</div>)}
+      {locked && <div className="banner warn">This control is read-only.</div>}
+      <div className="flow-tools">
+        <button aria-pressed={current==="overview"} onClick={()=>go("overview")}>Workflow</button>
+        <button aria-pressed={showLeft} onClick={()=>{setViewing(null);setRightOpen(false);setLeftOpen(!showLeft)}}>Control details</button>
+        <button aria-pressed={current==="requests"} onClick={()=>go("requests")}>Requests</button>
+        <button aria-pressed={current==="activity"} onClick={()=>go("activity")}>Activity</button>
+        <button aria-pressed={rightOpen&&!viewing} onClick={()=>{setViewing(null);setLeftOpen(false);setRightOpen(!rightOpen)}}>Agent runs</button>
       </div>
-
-      <div className={`ws ${showLeft ? "" : "no-left"} ${viewing ? "viewing" : rightOpen ? "" : "no-right"}`}>
-        {showLeft
-          ? <DetailsPane c={c} locked={locked} refresh={refresh} onCollapse={() => setLeftOpen(false)} />
-          : <button className="pane-tab" onClick={() => setLeftOpen(true)} title="Show control details">▸<span>Control details</span></button>}
-
+      <div className={`flow-body ${showLeft?"with-info":viewing?"with-source":rightOpen?"with-runs":""}`}>
+        {showLeft && <DetailsPane c={c} locked={locked} refresh={refresh} onCollapse={() => setLeftOpen(false)} />}
         <section className="ws-center">
-          <Tabs active={tab} onChange={(t) => { setTab(t); if (t !== "agents") setAgent(null); }} tabs={[
-            { key: "agents", label: "Agents" },
-            { key: "evidence", label: "Documents", count: evidence.length },
-            { key: "requests", label: "Requests" },
-            { key: "sampling", label: "Sampling" },
-            { key: "review", label: "Review notes", count: openNotes },
-            { key: "activity", label: "Activity" },
-          ]} />
-          {tab === "agents" && !agent && <Launcher c={c} evidence={evidence} onOpen={openAgent} />}
+          {current==="overview" ? <NextStep key={c.id} c={c} evidence={evidence} notes={notes} user={user} locked={locked} tick={railTick}
+            goTab={go} openAgent={openAgent} startAgent={startAgent} /> :
+            <FlowSteps c={c} active={current} go={go} count={evidence.length} notes={openNotes}/>}
           {tab === "agents" && agent && (
             <>
-              <button className="back" onClick={() => setAgent(null)}>← All agents</button>
+
               <StageTab key={`${agent}-${centerKey}`} stage={agent} {...props} />
             </>
           )}
@@ -113,31 +106,48 @@ export default function ControlWorkspace() {
         ) : rightOpen
           ? <AgentRail c={c} locked={locked} tick={railTick} current={tab === "review" ? "reviewer" : agent} onOpen={openAgent}
               onStarted={startAgent} onFinished={refresh} onCollapse={() => setRightOpen(false)} />
-          : <button className="pane-tab right" onClick={() => setRightOpen(true)} title="Show agents">◂<span>Agents</span></button>}
+          : null}
       </div>
     </div>
     {pendingAgent && <DocumentScope key={c.id+"-"+pendingAgent} agent={pendingAgent} cid={c.id}
       docs={evidence} demo={c.ai_provider==="mock"} close={()=>chooseAgent(null)}
-      manage={()=>{chooseAgent(null);setTab("evidence");reloadEv()}}
+      manage={()=>{chooseAgent(null);go("evidence");reloadEv()}}
       started={()=>{openAgent(pendingAgent);chooseAgent(null);setCenterKey(x=>x+1);bumpRail()}}/>}
     </EvidenceDock.Provider>
   );
 }
 
 // ----------------------------------------------------------------- next step
-/** One line that says what to do next on this control, with a button to do it. */
+function FlowSteps({c,active,go,count,notes}:any){
+  const signed=(stage:string)=>c.signoffs.some((x:any)=>x.stage===stage&&x.kind==="review"&&!x.revoked);
+  const steps=[
+    ["evidence","Documents",count+" attached"],
+    ["design","Design",signed("design")?"Reviewed":"Design & implementation"],
+    ["sampling","Sampling",c.test_type?.test_type==="sampling"?"Population & sample":"Test of one"],
+    ["operating","Operating test",signed("operating")?"Reviewed":"Test effectiveness"],
+    ["review","Review",notes?notes+" open notes":"Quality checks"]
+  ];
+  return <nav className="flow-steps" aria-label="Testing workflow">{steps.map(([key,title,hint],i)=>
+    <button key={key} aria-current={key===active?"step":undefined} onClick={()=>go(key)}>
+      <span>0{i+1}</span><b>{title}</b><small>{hint}</small>
+    </button>)}</nav>
+}
 function NextStep({ c, evidence, notes, user, locked, tick, goTab, openAgent, startAgent }: any) {
-  const [runs] = useLoad<any[]>(() => api.get(`/controls/${c.id}/runs`), [c.id, tick]);
-  const [samp] = useLoad<any>(() => api.get(`/controls/${c.id}/sampling`), [c.id, tick]);
-  if (!runs || !samp || locked) return null;
-  const ok = (a: string) => runs.some((r) => r.agent === a && r.status === "succeeded");
+  const [runs, reloadRuns, runErr] = useLoad<any[]>(() => api.get(`/controls/${c.id}/runs`), [c.id, tick]);
+  const [samp, , sampleErr] = useLoad<any>(() => api.get(`/controls/${c.id}/sampling`), [c.id, tick]);
+  const running=runs?.some(x=>["queued","running"].includes(x.status));
+  useEffect(()=>{if(running){const timer=setTimeout(reloadRuns,2000);return ()=>clearTimeout(timer)}},[runs,running,reloadRuns]);
+  if(runErr||sampleErr)return <ErrorBox msg={runErr||sampleErr||"Unable to load workflow"}/>;
+  if (!runs || !samp) return <Loading/>;
+  const ok = (a: string) => runs.find(r=>r.agent===a)?.status==="succeeded";
   const busy = runs.find((r) => ["queued", "running"].includes(r.status));
   const openN = (st: string) => notes.filter((n: any) => n.stage === st && n.status !== "closed").length;
   const iPrepared = (st: string) => c.signoffs.some((s: any) => s.stage === st && s.kind === "prepare" && !s.revoked && s.user.id === user.id);
   const stage = c.status.startsWith("operating") || c.status === "design_reviewed" ? "operating" : "design";
   const name = stage === "design" ? "Design Effectiveness" : "Operating Effectiveness";
   let text = "", btn = "", act: (() => void) | null = null, done = false;
-  if (busy) { text = "An agent is running. Results will show when it finishes."; }
+  if (locked) { text="This workpaper is available for inspection.";btn="View workpaper";act=()=>openAgent(stage); }
+  else if (busy) { text = "The agent is processing the selected inputs.";btn="View progress";act=()=>openAgent(busy.agent); }
   else if (c.status === "operating_reviewed") { text = "This control is complete."; btn = "Export work paper"; act = () => api.download(`/controls/${c.id}/workpaper.html`, `${c.ref}_workpaper.html`); done = true; }
   else if (c.status.endsWith("_prepared")) {
     const n = openN(stage);
@@ -147,16 +157,29 @@ function NextStep({ c, evidence, notes, user, locked, tick, goTab, openAgent, st
   }
   else if (stage === "design" && !evidence.some((e: any) => e.purpose !== "population")) { text = "Upload the design evidence: policy, procedure or walkthrough."; btn = "Go to documents"; act = () => goTab("evidence"); }
   else if (stage === "operating" && samp.test_type.test_type === "sampling" && !samp.sample) { text = "Select the sample to test."; btn = "Go to sampling"; act = () => goTab("sampling"); }
-  else if (!ok(stage)) { text = `Run the ${name} agent.`; btn = "Run agent"; act = () => startAgent(stage); }
+  else if (runs.find(r=>r.agent===stage)?.status==="failed") {text="The last run failed. Check the error and inputs before retrying.";btn="Inspect run";act=()=>openAgent(stage);}
+  else if (!ok(stage)) { text = stage==="design"?"Choose the policy and walkthrough files to evaluate how this control was designed and implemented.":"Select supporting documents to test the control against its operating criteria."; btn = "Choose documents"; act = () => startAgent(stage); }
   else if (!(stage === "design" ? c.design_conclusion : c.operating_conclusion)) { text = "Check the agent's results, then confirm your conclusion."; btn = "Open results"; act = () => openAgent(stage); }
   else { text = `Sign off the ${stage} work as preparer.`; btn = "Open to sign off"; act = () => openAgent(stage); }
-  return (
-    <div className={`nextstep ${done ? "done" : ""}`}>
-      <span className="nextstep-l">{done ? "Done" : "Next step"}</span>
-      <span className="nextstep-t">{text}</span>
-      {btn && <button className={done ? "ghost sm" : "primary sm"} onClick={() => act?.()}>{btn}</button>}
-    </div>
-  );
+  const focus = done||c.status.endsWith("_prepared")&&openN(stage) ? "review" :
+    btn==="Go to documents"?"evidence":btn==="Go to sampling"?"sampling":busy?.agent==="reviewer"?"review":busy?.agent||stage;
+  const title=locked?"Review the workpaper":done?"Testing complete":busy?"Testing in progress":
+    focus==="evidence"?"Add supporting documents":focus==="sampling"?"Select the sample":
+    focus==="review"?"Resolve review notes":c.status.endsWith("_prepared")?"Independent sign-off":
+    ok(stage)?"Review "+stage+" results":name;
+  return <div className="flow-overview">
+    <FlowSteps c={c} active={focus} go={goTab} count={evidence.length} notes={notes.filter((n:any)=>n.status!=="closed").length}/>
+    <section className="flow-focus">
+      <div className="flow-tag">{locked?"Read only":done?"Complete":"Next action"}</div>
+      <h2>{title}</h2><p>{text}</p>
+      <div className="flow-actions">
+        <button className="primary" onClick={()=>act?.()}>{btn} →</button>
+        {btn==="Choose documents"&&<button className="ghost" onClick={()=>goTab("evidence")}>Upload files</button>}
+      </div>
+    </section>
+    <details className="flow-context"><summary>Control objective &amp; risk</summary>
+      <p>{c.objective||c.description}</p><p>{c.risk}</p></details>
+  </div>;
 }
 
 function ControlNav({ c }: any) {
@@ -273,27 +296,6 @@ function Field({ l, children }: any) {
 }
 
 // ----------------------------------------------------------- centre: launcher
-function Launcher({ c, evidence, onOpen }: any) {
-  const ready: Record<string, [boolean, string]> = {
-    design: [evidence.some((e: any) => e.purpose !== "population"), evidence.length ? `${evidence.length} evidence file(s) attached` : "No evidence uploaded yet"],
-    operating: [["design_reviewed", "operating_in_progress", "operating_prepared", "operating_reviewed"].includes(c.status), ["not_started", "design_in_progress", "design_prepared"].includes(c.status) ? "Design is not reviewed yet" : "Design is reviewed"],
-    reviewer: [c.status !== "not_started", c.status === "not_started" ? "No work to review yet" : "Work is ready to check"],
-  };
-  return (
-    <div className="launcher">
-      <div className="launcher-h"><span className="spark dark">✦</span> Agents<div className="muted small">Pick an agent to start work on this control. Agents draft; you decide and sign off.</div></div>
-      {AGENTS.map((a, i) => (
-        <button key={a.key} className="launch" onClick={() => onOpen(a.key)}>
-          <span className="launch-n">{i + 1}</span>
-          <span className="launch-t"><b>{a.name}</b><span className="muted small">{a.desc}</span>
-            <span className={`small ${ready[a.key][0] ? "good-text" : "warn-text"}`}>{ready[a.key][0] ? "●" : "○"} {ready[a.key][1]}</span></span>
-          <span className="launch-go">Open →</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function LiveSteps({ id }: { id: number }) {
   const [run, setRun] = useState<any>(null);
   useEffect(() => {
@@ -385,7 +387,7 @@ function AgentBar({ c, agent, title, locked, state, onDone, onStarted }: any) {
     <div className="agentbar">
       <div>
         <div className="agent-name"><span className="spark">✦</span> {title}</div>
-        <div className="muted small">{c.ai_provider === "mock" ? "Offline demo mode — keyword matching, no AI. Set an API key for real AI." : "Runs on your evidence only; every claim must cite it."}</div>
+        <div className="muted small">{c.ai_provider === "mock" ? "Offline demo · Keyword matching only" : "Runs on your evidence only; every claim must cite it."}</div>
       </div>
       <div className="row gap">
         {state.runs.length > 0 && (
@@ -399,7 +401,12 @@ function AgentBar({ c, agent, title, locked, state, onDone, onStarted }: any) {
   );
 }
 
-function RunSteps({ run }: { run: any }) {
+function RunSteps({run}:{run:any}){
+  if(!run)return null;
+  return <details className="flow-fold" key={run.status} open={run.status!=="succeeded"}><summary>Execution log · {label(run.status)}</summary><RunLog run={run}/></details>;
+}
+
+function RunLog({ run }: { run: any }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!run) return null;
   return (
@@ -437,17 +444,19 @@ function StageTab({ stage, c, evidence, locked, refresh, onStarted }: any) {
   const r = state.run?.status === "succeeded" ? state.run.result : null;
   return (
     <div className="stack">
-      <RunDocuments run={state.run} docs={evidence}/>
       <AgentBar c={c} agent={stage} locked={locked} state={state} onStarted={onStarted} onDone={() => { refresh(); reloadX(); }}
         title={stage === "design" ? "Design Effectiveness agent" : "Operating Effectiveness agent"} />
       {stage === "operating" && c.test_type && <div className="banner info"><b>Test approach:</b> {c.test_type.reason}</div>}
       {r && stage === "design" && <DesignResult r={r} c={c} />}
       {r && stage === "operating" && <OperatingResult r={r} c={c} />}
       {stage === "operating" && xs && xs.length > 0 && <Exceptions xs={xs} locked={locked} onChange={() => { reloadX(); refresh(); }} />}
-      <div className="grid-side">
+      <details className="flow-fold" key={c.status} open={c.status===stage+"_prepared"||!!c[stage+"_conclusion"]}>
+        <summary>Conclusion &amp; sign-off</summary>
+        <div className="grid-side">
         <ConclusionForm stage={stage} c={c} run={state.run} locked={locked} onDone={refresh} />
         <SignOffs stage={stage} c={c} locked={locked} onDone={refresh} />
-      </div>
+      </div></details>
+      <RunDocuments run={state.run} docs={evidence}/>
       <RunSteps run={state.run} />
       {state.runs.length === 0 && <Empty title="Agent has not run yet">Upload evidence, then run the agent. It will draft results for you to check.</Empty>}
     </div>
@@ -692,7 +701,6 @@ function ReviewTab({ c, evidence, notes, locked, refresh, onStarted }: any) {
   const r = state.run?.status === "succeeded" ? state.run.result : null;
   return (
     <div className="stack">
-      <RunDocuments run={state.run} docs={evidence}/>
       <AgentBar c={c} agent="reviewer" title="Reviewer agent" locked={locked} state={state} onStarted={onStarted} onDone={refresh} />
       {r?.overall && <div className="banner info"><b>Reviewer agent summary:</b> {r.overall}</div>}
       {!locked && (
@@ -720,6 +728,7 @@ function ReviewTab({ c, evidence, notes, locked, refresh, onStarted }: any) {
           )}
         </div>
       ))}
+      <RunDocuments run={state.run} docs={evidence}/>
       <RunSteps run={state.run} />
     </div>
   );

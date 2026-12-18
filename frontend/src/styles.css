@@ -738,3 +738,49 @@ ol.live li.running { color: var(--accent); }
 .doc-list small { display:block; font-weight:400; }
 .doc-history summary,.doc-intro summary { cursor:pointer; font-weight:600; }
 .doc-history button { margin:8px 5px 0 0; overflow-wrap:anywhere; white-space:normal; }
+
+/* Guided control workspace */
+.shell .main:has(.guided) { background:#f5f8fa; }
+.guided { margin:auto; max-width:1380px; padding:26px 4% 60px; gap:18px; color:#142f46; }
+.guided .ws-head h1 { font-size:22px; letter-spacing:-.5px; }
+.guided .crumbs { margin-bottom:10px; }
+.flow-tools { display:flex; gap:18px; border-bottom:1px solid #d9e3e9; overflow:auto; }
+.flow-tools button { background:none; color:#4c6274; padding:9px 2px 12px; white-space:nowrap; border:0; border-bottom:2px solid transparent; border-radius:0; }
+.flow-tools button[aria-pressed=true],.flow-tools button:hover { color:#006655; border-color:#098674; }
+.flow-tools button:last-child { margin-left:auto; }
+.flow-body { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
+.flow-body.with-info { grid-template-columns:315px minmax(0,1fr); }
+.flow-body.with-source { grid-template-columns:minmax(0,1fr) minmax(350px,40%); }
+.flow-body.with-runs { grid-template-columns:minmax(0,1fr) 270px; }
+.flow-steps { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+.flow-steps button { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:3px 10px; padding:14px 12px; background:white; border:1px solid #dfe7ed; border-radius:9px; text-align:left; color:#24445b; }
+.flow-steps button span { grid-row:span 2; background:#edf2f6; color:#577084; font-size:11px; border-radius:50%; width:30px; height:30px; display:grid; place-items:center; }
+.flow-steps button small { font-weight:400; color:#62768a; font-size:11px; }
+.flow-steps button[aria-current],.flow-steps button:hover { border-color:#14836d; color:#006353; background:#eefaf6; }
+.flow-steps button[aria-current] span { background:#08765f; color:white; }
+.flow-focus { margin-top:20px; padding:clamp(30px,5vw,70px) 24px; text-align:center; background:white; border:1px solid #dce6ec; border-radius:14px; }
+.flow-tag { color:#00765d; font-size:11px; text-transform:uppercase; font-weight:600; letter-spacing:1.6px; }
+.flow-focus h2 { font-size:clamp(22px,2.3vw,32px); margin:12px 0; letter-spacing:-.8px; }
+.flow-focus p { color:#546b7d; font-size:15px; line-height:1.6; max-width:480px; margin:0 auto 24px; }
+.flow-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.flow-actions button { padding:11px 20px; border-radius:7px; }
+.flow-context { margin:18px 2px; color:#496379; }
+.flow-fold { padding:16px; background:white; border:1px solid #dce6ec; border-radius:8px; }
+.flow-fold summary,.flow-context summary { cursor:pointer; font-weight:500; }
+.flow-fold[open]>summary { margin-bottom:14px; }
+.guided .ws-center .res-why { display:none; }
+.guided .ws-center .agentbar { flex-wrap:wrap; }
+.guided .ws-center .row { flex-wrap:wrap; }
+@media(max-width:1150px){
+ .flow-steps button { display:flex; flex-direction:column; text-align:center; justify-content:center; padding:10px 4px; }
+ .flow-steps button small { display:none; }
+}
+@media(max-width:850px){
+ .guided .flow-body { grid-template-columns:minmax(0,1fr); }
+ .flow-body .pane { position:static; max-height:65vh; }
+ .flow-body .evpane,.flow-body.with-runs>.pane { grid-row:1; }
+ .flow-steps button { font-size:11px; overflow-wrap:anywhere; }
+ .flow-steps { gap:3px; }
+ .guided .ws-head .row { flex-wrap:wrap; }
+ .guided .ws-center .grid-side { grid-template-columns:minmax(0,1fr); }
+}
