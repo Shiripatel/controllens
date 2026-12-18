@@ -27,6 +27,12 @@ AI agents draft the audit work. People make the decisions. Every claim is tied t
 
 These are proposed milestones. Shared customer hosting is pending isolation testing and pilot review.
 
+## IT audit library
+
+Use the single sign-in form with your assigned email and password. Roles are enforced by the API. The seeded accounts below are for isolated demos only.
+
+Open **Control library** to search 20 ITGC templates, the ten-chapter auditor handbook and 1,014 NIST reference entries. See [source, limitations and tailoring](docs/LIBRARY.md).
+
 ## Contents
 
 - [Why ControlLens](#why-controllens)

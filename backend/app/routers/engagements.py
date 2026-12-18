@@ -370,3 +370,61 @@ def my_work(db: Session = Depends(get_db), user: User = Depends(current_user)):
         row.update(engagement=f"{c.engagement.client}: {c.engagement.name}", mine=c.id in mine)
     return {"controls": dashboard, "to_prepare": to_prepare[:100], "to_review": to_review[:100], "waiting": waiting[:100],
             "notes": notes[:50], "requests": requests[:50]}
+
+
+
+@router.get("/library/nist")
+def nist_catalog(_: User = Depends(current_user)):
+    from pathlib import Path
+    from fastapi.responses import FileResponse
+    return FileResponse(Path(__file__).resolve().parents[1] / "nist.json", media_type="application/json")
+
+
+class TailoredControl(BaseModel):
+    ref: str
+    system_id: int | None = None
+    frequency: str
+    nature: str
+    risk_rating: str
+    risk: str
+    activity: str
+    criteria: str
+    evidence: str
+
+
+@router.post("/engagements/{eid}/controls/from-nist", status_code=201)
+def add_nist(eid: int, body: TailoredControl, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    import json
+    from pathlib import Path
+    e = get_engagement(db, eid, user, write=True)
+    data = json.loads((Path(__file__).resolve().parents[1] / "nist.json").read_text(encoding="utf8"))
+    item = next((r for r in data if r["ref"] == body.ref), None)
+    if not item or body.frequency not in FREQUENCIES or body.nature not in (
+            "Manual", "IT-dependent manual", "Automated") or body.risk_rating not in ("Low", "Moderate", "High"):
+        raise HTTPException(422, "Choose valid control settings")
+    if body.system_id is not None and body.system_id not in {s.id for s in e.systems}:
+        raise HTTPException(422, "System is outside this engagement")
+    if any(not value.strip() for value in (body.activity, body.criteria, body.risk, body.evidence)):
+        raise HTTPException(422, "Tailor the control, risk, attributes and evidence before adding")
+    if body.frequency == "Continuous (automated)" and body.nature != "Automated":
+        raise HTTPException(422, "Continuous testing requires an automated control")
+    ref = body.ref + (f"-S{body.system_id}" if body.system_id else "")
+    if db.query(Control).filter_by(engagement_id=eid, ref=ref).first():
+        raise HTTPException(409, "This reference already exists in the engagement")
+    criteria = [v.strip() for v in body.criteria.splitlines() if v.strip()]
+    c = Control(engagement_id=eid, system_id=body.system_id, library_ref=body.ref, ref=ref,
+                domain=item["domain"], title=item["title"], description=body.activity.strip(),
+                objective=f"NIST SP 800-53 v5.2.0 {body.ref} · {item['title']}", risk=body.risk.strip(),
+                frequency=body.frequency, nature=body.nature, risk_rating=body.risk_rating,
+                attributes=[{"id": f"A{i}", "text": v} for i, v in enumerate(criteria, 1)],
+                design_procedures=["Walk through the control with its owner and inspect the approved design.",
+                                   *[f"Verify the design addresses this criterion: {v}" for v in criteria]],
+                operating_procedures=["Establish completeness and accuracy of the evidence for the period.",
+                                      *[f"Inspect or reperform and record evidence for: {v}" for v in criteria]],
+                expected_evidence=[x.strip() for x in body.evidence.splitlines() if x.strip()])
+    db.add(c)
+    db.flush()
+    audit.log(db, user, "control.added_from_nist", "control", c.id,
+              {"source": "SP 800-53 v5.2.0", "ref": body.ref}, engagement_id=eid)
+    db.commit()
+    return S.control(c)

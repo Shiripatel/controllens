@@ -89,6 +89,7 @@ function ControlsTab({ eng, controls, locked, onChange }: any) {
 
 function AddFromLibrary({ eng, onClose, onDone }: any) {
   const [lib] = useLoad<any>(() => api.get("/library"), []);
+  const [query,search]=useState("");
   const [refs, setRefs] = useState<string[]>([]);
   const [systems, setSystems] = useState<number[]>(eng.systems[0] ? [eng.systems[0].id] : []);
   const [risk, setRisk] = useState("Moderate");
@@ -107,8 +108,11 @@ function AddFromLibrary({ eng, onClose, onDone }: any) {
         </div>
         <label>Risk rating<select value={risk} onChange={(e) => setRisk(e.target.value)}><option>Low</option><option>Moderate</option><option>High</option></select></label>
       </div>
+      <p><Link to="/library">Browse NIST controls and the IT auditor handbook →</Link></p>
+      <input aria-label="Find ITGC templates" placeholder="Search controls, procedures and evidence" value={query} onChange={e=>search(e.target.value)}/>
       {DOMAINS.map((d) => {
-        const items = lib.controls.filter((c: any) => c.domain === d);
+        const items = lib.controls.filter((c: any) => c.domain === d && JSON.stringify(c).toLowerCase().includes(query.trim().toLowerCase()));
+        if(!items.length) return null;
         const all = items.every((c: any) => refs.includes(c.ref));
         return (
           <div key={d} className="libgroup">

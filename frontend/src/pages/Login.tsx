@@ -3,12 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { api, auth } from "../api";
 import { useAuth } from "../App";
 
-const DEMO = [
-  ["Preparer", "shirish@controllens.local"],
-  ["Reviewer", "ravi.reviewer@controllens.local"],
-  ["Manager", "maya.manager@controllens.local"],
-];
-
 export default function Login() {
   const { setUser } = useAuth();
   const nav = useNavigate();
@@ -40,17 +34,11 @@ export default function Login() {
         </ul>
       </div>
       <form className="login-card" onSubmit={submit}>
-        <h2>Sign in</h2>
-        <label>Email<input value={email} onChange={(e) => setEmail(e.target.value)} autoFocus autoComplete="username" required /></label>
+        <h2>Sign in to ControlLens</h2><span className="muted">Use your work email to open your audit workspace.</span>
+        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus autoComplete="username" required /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
         {err && <div className="errorbox">{err}</div>}
         <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-        <div className="demo">
-          <div className="muted small">Demo accounts (password <code>Demo#12345</code>)</div>
-          {DEMO.map(([r, e]) => (
-            <button type="button" key={e} className="ghost sm" onClick={() => { setEmail(e); setPassword("Demo#12345"); }}>{r}</button>
-          ))}
-        </div>
       </form>
     </div>
   );

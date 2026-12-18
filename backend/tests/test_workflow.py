@@ -209,3 +209,23 @@ def test_matrix_readiness_rechecked(client, H):
     response = client.post(url, headers=headers, json={"agent": "design", "matrix": True})
     assert response.status_code == 409
     assert client.get(url, headers=headers).json() == before
+
+
+def test_nist_library(client, H):
+    assert client.get("/api/library/nist").status_code == 401
+    h = H["prep"]
+    catalog = client.get("/api/library/nist", headers=h).json()
+    assert len({c["ref"] for c in catalog}) == 1014
+    assert len({c["domain"] for c in catalog}) == 20
+    assert all(c["statement"] and c["assessment-objective"] for c in catalog)
+    eid = client.get("/api/engagements", headers=h).json()[0]["id"]
+    url = f"/api/engagements/{eid}/controls/from-nist"
+    body = dict(ref="AC-2", frequency="Event-driven", risk_rating="High", nature="Manual",
+                risk="Excessive access", activity="Manager authorizes account creation",
+                criteria="Approval precedes creation\nRole matches approval", evidence="Access ticket")
+    for bad in ({"ref": "AC-9999"}, {"system_id": -999}, {"criteria": " "}):
+        assert client.post(url, headers=h, json=body | bad).status_code == 422
+    result = client.post(url, headers=h, json=body)
+    assert result.status_code == 201, result.text
+    assert result.json()["status"] == "not_started"
+    assert client.post(url, headers=h, json=body).status_code == 409
