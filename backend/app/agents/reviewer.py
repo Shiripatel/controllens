@@ -30,20 +30,26 @@ def _latest(db, cid, agent):
 def run(ctx: RunContext) -> dict:
     c, db = ctx.control, ctx.db
     design, operating = _latest(db, c.id, "design"), _latest(db, c.id, "operating")
-    current_ids = sorted(e.id for e in ctx.evidence)
+    current_ids = {e.id for e in ctx.evidence}
+
+    def changed(previous):
+        # An intentional subset is not stale just because other files existed.
+        if not set(previous.evidence_ids or []).issubset(current_ids):
+            return True
+        return any(e.uploaded_at > previous.created_at for e in ctx.evidence)
 
     def rules():
         notes = []
         if not design:
             notes.append(("design", "high", "No completed Design Effectiveness agent run or work on file."))
-        if design and sorted(design.evidence_ids or []) != current_ids:
+        if design and changed(design):
             notes.append(("design", "medium", f"Evidence changed since Design run #{design.id}; re-run or document why results still hold."))
         if design and design.guardrail_flags:
             notes.append(("design", "high", f"Design run #{design.id} has {len(design.guardrail_flags)} citation/guardrail flags to resolve."))
         if c.design_conclusion is None and design:
             notes.append(("design", "medium", "Design conclusion has not been confirmed by the preparer."))
         if operating:
-            if sorted(operating.evidence_ids or []) != current_ids:
+            if changed(operating):
                 notes.append(("operating", "medium", f"Evidence changed since Operating run #{operating.id}."))
             if c.operating_conclusion is None:
                 notes.append(("operating", "medium", "Operating conclusion has not been confirmed by the preparer."))

@@ -123,7 +123,7 @@ export function Matrix({rows,locked,refresh,portfolio=false}:{rows:Row[];locked:
     {plan&&<Modal title="Review agent run" wide onClose={()=>{if(!busy){preview(false);if(done)pick([])}}}>
       <select aria-label="Testing agent" value={agent} disabled={busy||done} onChange={e=>setAgent(e.target.value as Agent)}>
         {keys.map(k=><option key={k} value={k}>{agents[k]}</option>)}</select>
-      <p>{eligible.length} eligible · {selected.length-eligible.length} blocked. Runs use the configured provider and attached evidence. Existing runs may be repeated. Human sign-off stays separate.</p>
+      <p>{eligible.length} eligible · {selected.length-eligible.length} blocked. Bulk runs include all attached documents per control. Open a control to select specific files. Existing runs may be repeated. Human sign-off stays separate.</p>
       <div className="mx-review">{selected.map(c=><div className="mx-line" key={c.id}><b>{c.ref}</b><span>{c.title} · {c.engagement||c.domain}</span><strong className={blocker(c,agent)?"mx-blocked":"mx-ready"}>{results[c.id]||blocker(c,agent)||"Eligible"}</strong></div>)}</div>
       <button className="primary" disabled={busy||!eligible.length||done} onClick={run}>{busy?"Submitting…":done?"Submission finished":"Confirm and run "+eligible.length}</button>
     </Modal>}

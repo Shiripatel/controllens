@@ -1,5 +1,14 @@
 # Agents
 
+## Control documents
+
+Open a control and choose Documents. Upload files with a purpose and optionally associate an evidence request. Intake runs immediately using the configured provider. Selecting files for testing does not restrict earlier intake processing.
+
+- Design and operating runs in the workspace require confirmation. Stage-specific and general files start selected. A population cannot be the sole support. Operating tests use the saved sample separately, including values derived from the population.
+- The reviewer receives all current documents and prior workpapers. Bulk matrix runs and legacy API clients that omit evidence_ids use all current files. Open individual controls to narrow testing scope.
+- POST /api/controls/{cid}/runs accepts an optional evidence_ids integer array. IDs must be distinct active documents of this control. The API records IDs at submission, includes file hashes in the input hash and fails if the selected set cannot be loaded at worker start. Later uploads are not added to the run.
+- The history and workpaper identify selected inputs. Check citations to determine which evidence supports each conclusion. Extraction, text budgets and visual support may limit coverage. The saved sample and control configuration are separate inputs and are not frozen by the document selector.
+
 ControlLens has three agents. Each one runs as a list of **steps**. Some steps call the AI model. Others are plain code. Each step's output is saved as soon as it finishes, so you can see exactly what the agent did and why.
 
 - [Models used in each step](#models-used-in-each-step)
@@ -68,7 +77,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | Set context | Control, system, evidence list | Summary, plus a warning if no evidence was uploaded. Stops if the control has no attributes. |
 | 2 | Plan | Control + standard Design procedures | For each attribute: how it addresses the risk, and the procedures to use. Can suggest missing attributes. |
-| 3 | Evaluate | Control + plan + all evidence text | For each attribute: `design_assessment` (adequate / inadequate / unable_to_assess), `implemented` (yes / no / unable_to_assess), procedure → evidence map, citations, reasoning. Also gaps and evidence to request. |
+| 3 | Evaluate | Control + plan + selected evidence text | For each attribute: `design_assessment` (adequate / inadequate / unable_to_assess), `implemented` (yes / no / unable_to_assess), procedure → evidence map, citations, reasoning. Also gaps and evidence to request. |
 | 4 | Verify citations | Step 3 output + evidence | Each citation marked verified ✓ / not found ✗ / can't check ?. Unsupported "adequate" or "yes" is downgraded. Attributes the AI skipped are added as "unable to assess". |
 | 5 | Propose conclusion | Attribute results | **Design:** any inadequate → *not effective*; any unable → *needs more evidence*; else *effective*. **Implementation:** same logic. |
 

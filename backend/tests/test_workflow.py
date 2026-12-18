@@ -262,3 +262,28 @@ def test_request_dashboard(client, H):
         rid = result.json()["id"]
         rows = client.get("/api/me/dashboard", headers=h).json()["requests"]
         assert any(x["request_id"] == rid and x["due"] == due for x in rows)
+
+
+def test_agent_document_scope(client, H):
+    h = H["prep"]
+    c = apd01(client, H)
+    root = f"/api/controls/{c['id']}"
+    docs = client.get(root + "/evidence", headers=h).json()
+    policy = next(d["id"] for d in docs if d["purpose"] == "design")
+    pop = next(d["id"] for d in docs if d["purpose"] == "population")
+
+    def submit(ids, agent="design"):
+        return client.post(root + "/runs", headers=h, json={"agent": agent, "evidence_ids": ids})
+
+    for invalid in ([], [pop], [policy, policy], [policy, -100]):
+        assert submit(invalid).status_code == 422
+    assert submit([policy], "reviewer").status_code == 409
+    other = next(row for row in client.get(f"/api/engagements/{c['engagement_id']}/controls",
+                                          headers=h).json() if row["id"] != c["id"])
+    assert client.post(f"/api/controls/{other['id']}/runs", headers=h,
+                       json={"agent": "design", "evidence_ids": [policy]}).status_code == 422
+    queued = submit([policy])
+    assert queued.status_code == 202 and queued.json()["evidence_ids"] == [policy]
+    run = client.get(f"/api/runs/{queued.json()['id']}", headers=h).json()
+    assert run["status"] == "succeeded"
+    assert [d["id"] for d in run["steps"][0]["output"]["evidence_files"]] == [f"E{policy}"]

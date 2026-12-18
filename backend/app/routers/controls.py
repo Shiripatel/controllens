@@ -304,6 +304,7 @@ def make_sample(cid: int, body: SampleIn, db: Session = Depends(get_db), user: U
 class RunIn(BaseModel):
     agent: str
     matrix: bool = False
+    evidence_ids: list[int] | None = None
 
 
 @router.post("/controls/{cid}/runs", status_code=202)
@@ -327,14 +328,25 @@ def start_run(cid: int, body: RunIn, bg: BackgroundTasks, db: Session = Depends(
         raise HTTPException(409, f"A {body.agent} run is already in progress (#{busy.id})")
     fn, version = AGENTS[body.agent]
     ev = db.query(Evidence).filter_by(control_id=cid, deleted=False).order_by(Evidence.id).all()
-    h = input_hash(version, S.control(c, full=True), [e.sha256 for e in ev])
+    if body.evidence_ids is not None:
+        selected = set(body.evidence_ids)
+        available = {e.id for e in ev}
+        if len(selected) != len(body.evidence_ids) or not selected.issubset(available):
+            raise HTTPException(422, "Invalid document selection. Refresh the control and try again.")
+        if body.agent == "reviewer" and selected != available:
+            raise HTTPException(409, "Review requires all current documents. Refresh the control.")
+        ev = [e for e in ev if e.id in selected]
+        if body.agent != "reviewer" and not any(e.purpose != "population" for e in ev):
+            raise HTTPException(422, "Choose supporting documents, not just a population.")
+    h = input_hash(version, S.control(c, full=True), [(e.id, e.sha256) for e in ev])
     run = AgentRun(control_id=cid, agent=body.agent, prompt_version=version, input_hash=h,
+                   evidence_ids=[e.id for e in ev],
                    created_by=user.id, provider=provider_name())
     db.add(run)
     if body.agent in ("design", "operating"):
         workflow.mark_in_progress(db, c, body.agent, user)
     db.flush()
-    _log(db, user, f"agent.{body.agent}.started", c, {"run": run.id, "prompt_version": version},
+    _log(db, user, f"agent.{body.agent}.started", c, {"run": run.id, "prompt_version": version, "documents": run.evidence_ids},
          entity="agent_run", entity_id=run.id)
     db.commit()
     bg.add_task(execute, run.id, fn)

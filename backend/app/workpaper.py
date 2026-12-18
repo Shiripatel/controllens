@@ -47,8 +47,9 @@ def _latest(db, cid, agent):
 def _run_meta(r):
     if not r:
         return '<p class="muted">Agent has not run.</p>'
+    ids = ", ".join(f"E{i}" for i in (r.evidence_ids or [])) or "None"
     return (f'<p class="muted mono">Agent run #{r.id} · {h(r.model or r.provider)} · prompt {h(r.prompt_version)} · '
-            f'input hash {h(r.input_hash[:16])} · {r.created_at:%Y-%m-%d %H:%M} UTC · '
+            f'documents {h(ids)} · input hash {h(r.input_hash[:16])} · {r.created_at:%Y-%m-%d %H:%M} UTC · '
             f'{len(r.guardrail_flags or [])} guardrail flag(s)</p>')
 
 

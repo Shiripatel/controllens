@@ -27,6 +27,7 @@ class RunContext:
         self.user: User = db.get(User, run.created_by)
         self.evidence: list[Evidence] = (
             db.query(Evidence).filter(Evidence.control_id == run.control_id,
+                                      Evidence.id.in_(run.evidence_ids or []),
                                       Evidence.deleted.is_(False))
             .order_by(Evidence.id).all())
         self.flags: list[dict] = []
@@ -69,8 +70,9 @@ def execute(run_id: int, agent_fn):
         run.status = "running"
         db.commit()
         ctx = RunContext(db, run)
-        run.evidence_ids = [e.id for e in ctx.evidence]
         try:
+            if [e.id for e in ctx.evidence] != run.evidence_ids:
+                raise StepFailed("A selected document is no longer available. Review inputs and retry.")
             result = agent_fn(ctx)
             run.result = result
             run.guardrail_flags = ctx.flags

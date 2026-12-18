@@ -725,3 +725,16 @@ ol.live li.running { color: var(--accent); }
 .audit-item div:last-child { text-align:right; white-space:nowrap; }
 .audit-item .late,.audit-item .late small { color:#a63228; }
 @media(max-width:950px){.audit-pair{grid-template-columns:1fr}.due-strip{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+
+.doc-intro p,.doc-scope p { margin:6px 0; color:#40576b; }
+.doc-intro .row { margin-top:12px; flex-wrap:wrap; }
+.doc-scope { display:grid; gap:14px; }
+.doc-scope small,.doc-history summary { color:#516679; }
+.doc-list { max-height:42vh; overflow:auto; }
+.doc-list label { display:flex; flex-direction:row; gap:12px; align-items:center; padding:14px 10px; border-bottom:1px solid #e1e7ef; cursor:pointer; }
+.doc-list label:has(input:checked) { background:#ecf7f4; }
+.doc-list input { width:16px; height:16px; accent-color:#137e69; }
+.doc-list span { flex:1; overflow-wrap:anywhere; }
+.doc-list small { display:block; font-weight:400; }
+.doc-history summary,.doc-intro summary { cursor:pointer; font-weight:600; }
+.doc-history button { margin:8px 5px 0 0; overflow-wrap:anywhere; white-space:normal; }

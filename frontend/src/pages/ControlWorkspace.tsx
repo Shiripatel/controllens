@@ -1,3 +1,4 @@
+import { DocumentScope, RunDocuments } from "./DocumentScope";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { api, fmtDate, label } from "../api";
@@ -22,9 +23,13 @@ const AGENTS = [
 export default function ControlWorkspace() {
   const { cid } = useParams();
   const [railTick, setRailTick] = useState(0);
+  const [pendingAgent,chooseAgent] = useState<string|null>(null);
   const [centerKey, setCenterKey] = useState(0);
   const [c, reload, err] = useLoad<any>(() => api.get(`/controls/${cid}`), [cid]);
-  const [evidence, reloadEv] = useLoad<any[]>(() => api.get(`/controls/${cid}/evidence`), [cid]);
+  const [files, reloadEv, fileError] = useLoad(async () => ({
+    cid, docs: await api.get<any[]>(`/controls/${cid}/evidence`)
+  }), [cid]);
+  const evidence = files && files.cid === cid ? files.docs : undefined;
   const [notes, reloadNotes] = useLoad<any[]>(() => api.get(`/controls/${cid}/notes`), [cid]);
   const [tab, setTab] = useState("agents");
   const [agent, setAgent] = useState<string | null>(null);
@@ -34,23 +39,23 @@ export default function ControlWorkspace() {
   const user = useUser();
   const search = useLocation().search;
   useEffect(() => {
+    chooseAgent(null);
     const view = new URLSearchParams(search).get("view");
     setTab(view === "requests" ? "requests" : "agents");
     setAgent(view === "design" || view === "operating" ? view : null);
     setViewing(null);
   }, [cid, search]);
   if (err) return <ErrorBox msg={err} />;
+  if (fileError) return <ErrorBox msg={fileError} />;
   if (!c || !evidence || !notes || String(c.id) !== cid) return <Loading />;
   const idx = FLOW.findIndex(([k]) => k === c.status);
-  const locked = c.engagement.status !== "active";
+  const locked = c.engagement.status !== "active" || user.role === "viewer";
   const openNotes = notes.filter((n) => n.status !== "closed").length;
   const refresh = () => { reload(); reloadEv(); reloadNotes(); setRailTick((t) => t + 1); };
   const bumpRail = () => setRailTick((t) => t + 1);
   const openAgent = (k: string) => { if (k === "reviewer") { setTab("review"); } else { setTab("agents"); setAgent(k); } };
-  const props = { c, evidence, notes, locked, refresh, onStarted: bumpRail };
-  const startAgent = async (k: string) => {
-    try { await api.post(`/controls/${c.id}/runs`, { agent: k }); openAgent(k); setCenterKey((x) => x + 1); bumpRail(); } catch { openAgent(k); }
-  };
+  const startAgent = (k:string) => chooseAgent(k);
+  const props = { c, evidence, notes, locked, refresh, onStarted: startAgent };
   const showLeft = leftOpen && !viewing;
   return (
     <EvidenceDock.Provider value={setViewing}>
@@ -80,7 +85,7 @@ export default function ControlWorkspace() {
         <section className="ws-center">
           <Tabs active={tab} onChange={(t) => { setTab(t); if (t !== "agents") setAgent(null); }} tabs={[
             { key: "agents", label: "Agents" },
-            { key: "evidence", label: "Evidence", count: evidence.length },
+            { key: "evidence", label: "Documents", count: evidence.length },
             { key: "requests", label: "Requests" },
             { key: "sampling", label: "Sampling" },
             { key: "review", label: "Review notes", count: openNotes },
@@ -107,10 +112,14 @@ export default function ControlWorkspace() {
           </aside>
         ) : rightOpen
           ? <AgentRail c={c} locked={locked} tick={railTick} current={tab === "review" ? "reviewer" : agent} onOpen={openAgent}
-              onStarted={(k: string) => { openAgent(k); setCenterKey((x) => x + 1); bumpRail(); }} onFinished={refresh} onCollapse={() => setRightOpen(false)} />
+              onStarted={startAgent} onFinished={refresh} onCollapse={() => setRightOpen(false)} />
           : <button className="pane-tab right" onClick={() => setRightOpen(true)} title="Show agents">◂<span>Agents</span></button>}
       </div>
     </div>
+    {pendingAgent && <DocumentScope key={c.id+"-"+pendingAgent} agent={pendingAgent} cid={c.id}
+      docs={evidence} demo={c.ai_provider==="mock"} close={()=>chooseAgent(null)}
+      manage={()=>{chooseAgent(null);setTab("evidence");reloadEv()}}
+      started={()=>{openAgent(pendingAgent);chooseAgent(null);setCenterKey(x=>x+1);bumpRail()}}/>}
     </EvidenceDock.Provider>
   );
 }
@@ -136,7 +145,7 @@ function NextStep({ c, evidence, notes, user, locked, tick, goTab, openAgent, st
     else if (can(user, "reviewer") && !iPrepared(stage)) { text = `Review the ${stage} work and sign off as reviewer.`; btn = "Open to review"; act = () => openAgent(stage); }
     else { text = "Waiting for the reviewer to sign off. You can run the Reviewer agent to pre-check the work."; btn = "Open review notes"; act = () => goTab("review"); }
   }
-  else if (stage === "design" && !evidence.some((e: any) => e.purpose !== "population")) { text = "Upload the design evidence: policy, procedure or walkthrough."; btn = "Go to evidence"; act = () => goTab("evidence"); }
+  else if (stage === "design" && !evidence.some((e: any) => e.purpose !== "population")) { text = "Upload the design evidence: policy, procedure or walkthrough."; btn = "Go to documents"; act = () => goTab("evidence"); }
   else if (stage === "operating" && samp.test_type.test_type === "sampling" && !samp.sample) { text = "Select the sample to test."; btn = "Go to sampling"; act = () => goTab("sampling"); }
   else if (!ok(stage)) { text = `Run the ${name} agent.`; btn = "Run agent"; act = () => startAgent(stage); }
   else if (!(stage === "design" ? c.design_conclusion : c.operating_conclusion)) { text = "Check the agent's results, then confirm your conclusion."; btn = "Open results"; act = () => openAgent(stage); }
@@ -300,7 +309,7 @@ function LiveSteps({ id }: { id: number }) {
 // -------------------------------------------------------- right: agent runs
 function AgentRail({ c, locked, tick, current, onOpen, onStarted, onFinished, onCollapse }: any) {
   const [runs, reload] = useLoad<any[]>(() => api.get(`/controls/${c.id}/runs`), [c.id, tick]);
-  const { busy, run } = useAction();
+
   const active = !!runs?.some((r) => ["queued", "running"].includes(r.status));
   const was = useRef(false);
   useEffect(() => {
@@ -320,8 +329,8 @@ function AgentRail({ c, locked, tick, current, onOpen, onStarted, onFinished, on
             <div key={a.key} className={`railcard ${current === a.key ? "on" : ""}`}>
               <div className="row between">
                 <button className="railname" onClick={() => onOpen(a.key)}>{a.name}</button>
-                {!locked && <button className="play" disabled={busy || running} title={last ? "Run again" : "Run agent"}
-                  onClick={async () => { if (await run(() => api.post(`/controls/${c.id}/runs`, { agent: a.key }))) onStarted(a.key); }}>{running ? "…" : "▶"}</button>}
+                {!locked && <button className="play" disabled={running} title={last ? "Run again" : "Run agent"}
+                  onClick={()=>onStarted(a.key)}>{running ? "…" : "▶"}</button>}
               </div>
               <div className="railstat">
                 {!runs ? "Loading…" : !last ? <><span className="dot0" /> Not run<div className="muted small">Needs: {a.needs}</div></> : (
@@ -369,7 +378,7 @@ function useRuns(cid: number, agent: string) {
 }
 
 function AgentBar({ c, agent, title, locked, state, onDone, onStarted }: any) {
-  const { busy, run } = useAction();
+
   const active = state.run && ["queued", "running"].includes(state.run.status);
   useEffect(() => { if (state.run && !active) onDone?.(); /* eslint-disable-next-line */ }, [state.run?.status]);
   return (
@@ -384,7 +393,7 @@ function AgentBar({ c, agent, title, locked, state, onDone, onStarted }: any) {
             {state.runs.map((r: any) => <option key={r.id} value={r.id}>Run #{r.id} · {label(r.status)} · {fmtDate(r.created_at)}</option>)}
           </select>
         )}
-        {!locked && <button className="primary" disabled={busy || active} onClick={async () => { if (await run(() => api.post(`/controls/${c.id}/runs`, { agent }))) { state.reload(); onStarted?.(); } }}>{active ? "Running…" : state.runs.length ? "Run again" : "Run agent"}</button>}
+        {!locked && <button className="primary" disabled={active} onClick={()=>onStarted(agent)}>{active ? "Running…" : state.runs.length ? "Run again" : "Run agent"}</button>}
       </div>
     </div>
   );
@@ -422,12 +431,13 @@ function RunSteps({ run }: { run: any }) {
 }
 
 // ---------------------------------------------------------- DE / OE stage
-function StageTab({ stage, c, locked, refresh, onStarted }: any) {
+function StageTab({ stage, c, evidence, locked, refresh, onStarted }: any) {
   const state = useRuns(c.id, stage);
   const [xs, reloadX] = useLoad<any[]>(() => stage === "operating" ? api.get(`/controls/${c.id}/exceptions`) : Promise.resolve([]), [c.id, stage]);
   const r = state.run?.status === "succeeded" ? state.run.result : null;
   return (
     <div className="stack">
+      <RunDocuments run={state.run} docs={evidence}/>
       <AgentBar c={c} agent={stage} locked={locked} state={state} onStarted={onStarted} onDone={() => { refresh(); reloadX(); }}
         title={stage === "design" ? "Design Effectiveness agent" : "Operating Effectiveness agent"} />
       {stage === "operating" && c.test_type && <div className="banner info"><b>Test approach:</b> {c.test_type.reason}</div>}
@@ -673,7 +683,7 @@ function SamplingTab({ c, evidence, locked, refresh }: any) {
 }
 
 // -------------------------------------------------------------------- review
-function ReviewTab({ c, notes, locked, refresh, onStarted }: any) {
+function ReviewTab({ c, evidence, notes, locked, refresh, onStarted }: any) {
   const user = useUser();
   const state = useRuns(c.id, "reviewer");
   const [f, setF] = useState({ stage: "design", severity: "medium", text: "" });
@@ -682,6 +692,7 @@ function ReviewTab({ c, notes, locked, refresh, onStarted }: any) {
   const r = state.run?.status === "succeeded" ? state.run.result : null;
   return (
     <div className="stack">
+      <RunDocuments run={state.run} docs={evidence}/>
       <AgentBar c={c} agent="reviewer" title="Reviewer agent" locked={locked} state={state} onStarted={onStarted} onDone={refresh} />
       {r?.overall && <div className="banner info"><b>Reviewer agent summary:</b> {r.overall}</div>}
       {!locked && (
