@@ -1,21 +1,38 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { Badge as AstryxBadge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { TabList, Tab } from "@astryxdesign/core/TabList";
+import { Toast } from "@astryxdesign/core/Toast";
 import { label } from "../api";
 
 // ---------- toasts
-type Toast = { id: number; kind: "ok" | "err"; text: string };
-const ToastCtx = createContext<(kind: Toast["kind"], text: string) => void>(() => {});
+type ToastItem = { id: number; kind: "ok" | "err"; text: string };
+const ToastCtx = createContext<(kind: ToastItem["kind"], text: string) => void>(() => {});
+
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<Toast[]>([]);
-  const push = useCallback((kind: Toast["kind"], text: string) => {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  const drop = useCallback((id: number) => setItems((x) => x.filter((t) => t.id !== id)), []);
+  const push = useCallback((kind: ToastItem["kind"], text: string) => {
     const id = Date.now() + Math.random();
     setItems((x) => [...x, { id, kind, text }]);
-    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), kind === "err" ? 7000 : 3500);
   }, []);
   return (
     <ToastCtx.Provider value={push}>
       {children}
       <div className="toasts">
-        {items.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}
+        {items.map((t) => (
+          <Toast
+            key={t.id}
+            body={t.text}
+            type={t.kind === "err" ? "error" : "info"}
+            isAutoHide
+            autoHideDuration={t.kind === "err" ? 7000 : 3500}
+            onDismiss={() => drop(t.id)}
+          />
+        ))}
       </div>
     </ToastCtx.Provider>
   );
@@ -66,41 +83,48 @@ const TONE: Record<string, string> = {
   low: "muted", not_started: "muted", addressed: "info", accepted: "muted", deficiency: "warn",
   significant: "bad", material: "bad",
 };
+
+/** ControlLens tone -> Astryx Badge variant. */
+const VARIANT = {
+  good: "success", bad: "error", warn: "warning", info: "info", muted: "neutral",
+} as const;
+
 export function Badge({ v, text }: { v?: string | null; text?: string }) {
-  return <span className={`badge ${TONE[v ?? ""] ?? "muted"}`}>{text ?? label(v)}</span>;
+  const tone = (TONE[v ?? ""] ?? "muted") as keyof typeof VARIANT;
+  return <AstryxBadge variant={VARIANT[tone]} label={text ?? label(v)} />;
 }
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  const close = (isOpen: boolean) => { if (!isOpen) onClose(); };
   return (
-    <div className="modal-bg" onMouseDown={onClose}>
-      <div className={`modal ${wide ? "wide" : ""}`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
-        <div className="modal-head"><h3>{title}</h3><button className="icon" onClick={onClose} aria-label="Close">×</button></div>
-        <div className="modal-body">{children}</div>
-      </div>
-    </div>
+    <Dialog isOpen onOpenChange={close} width={wide ? 980 : 560} purpose="form">
+      <DialogHeader title={title} onOpenChange={close} hasDivider />
+      <div className="modal-body">{children}</div>
+    </Dialog>
   );
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="empty"><strong>{title}</strong>{children && <div>{children}</div>}</div>;
+  return typeof children === "string" || children == null
+    ? <EmptyState title={title} description={children ?? undefined} isCompact />
+    : <EmptyState title={title} actions={children} isCompact />;
 }
 
-export function Loading() { return <div className="loading">Loading…</div>; }
-export function ErrorBox({ msg }: { msg: string }) { return <div className="errorbox">{msg}</div>; }
+export function Loading() { return <div className="loading"><Spinner label="Loading…" /></div>; }
+
+export function ErrorBox({ msg }: { msg: string }) { return <Banner status="error" title={msg} />; }
 
 export function Tabs({ tabs, active, onChange }: { tabs: { key: string; label: string; count?: number }[]; active: string; onChange: (k: string) => void }) {
   return (
-    <div className="tabs" role="tablist">
+    <TabList value={active} onChange={onChange} hasDivider>
       {tabs.map((t) => (
-        <button key={t.key} role="tab" aria-selected={active === t.key} className={active === t.key ? "on" : ""} onClick={() => onChange(t.key)}>
-          {t.label}{t.count ? <span className="count">{t.count}</span> : null}
-        </button>
+        <Tab
+          key={t.key}
+          value={t.key}
+          label={t.label}
+          endContent={t.count ? <AstryxBadge variant="neutral" label={t.count} /> : undefined}
+        />
       ))}
-    </div>
+    </TabList>
   );
 }

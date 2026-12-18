@@ -1,9 +1,13 @@
 import Work from "./pages/Work";
 import AllControls from "./pages/Matrix";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, auth, type User } from "./api";
 import { ToastProvider, Loading } from "./components/ui";
+import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
 import Login from "./pages/Login";
 import Engagements from "./pages/Engagements";
 import Home from "./pages/Home";
@@ -28,35 +32,45 @@ function Shell({ children }: { children: ReactNode }) {
   const [health, setHealth] = useState<{ ai_provider: string; model: string }>();
   useEffect(() => { api.get("/health").then(setHealth).catch(() => {}); }, []);
   if (!user) return <Navigate to="/login" />;
+  const path = useLocation().pathname;
+  const go = (to: string) => () => nav(to);
+  const items: [string, string][] = [
+    ["/home", "Dashboard"], ["/engagements", "Engagements"], ["/matrix", "Controls"],
+    ["/work", "My work"], ["/library", "Control library"],
+  ];
+  if (can(user, "manager")) items.push(["/audit", "Audit trail"]);
+  if (user.role === "admin") items.push(["/users", "Users"]);
   return (
     <div className={`shell ${compact ? "compact" : ""}`}>
-      <header className="side">
-        <div className="brand"><span className="logo">◎</span><span className="lbl"> ControlLens</span></div>
-        <nav>
-          <NavLink to="/home" title="Dashboard"><span className="ico">⌂</span><span className="lbl">Dashboard</span></NavLink>
-          <NavLink to="/engagements" title="Engagements"><span className="ico">▦</span><span className="lbl">Engagements</span></NavLink>
-          <NavLink to="/matrix">Controls</NavLink>
-          <NavLink to="/library" title="Control library"><span className="ico">☰</span><span className="lbl">Control library</span></NavLink>
-          {can(user, "manager") && <NavLink to="/audit" title="Audit trail"><span className="ico">⛨</span><span className="lbl">Audit trail</span></NavLink>}
-          {user.role === "admin" && <NavLink to="/users" title="Users"><span className="ico">☺</span><span className="lbl">Users</span></NavLink>}
-        </nav>
-        <div className="side-foot">
-          {health && (
-            <div className={`ai-pill lbl ${health.ai_provider}`} title={health.model}>
-              AI: {health.ai_provider === "mock" ? "offline demo mode" : health.model}
-            </div>
-          )}
-          <div className="me">
-            <div className="avatar">{user.name.split(" ").map((x) => x[0]).join("").slice(0, 2)}</div>
-            <div className="lbl"><div className="me-name">{user.name}</div><div className="me-role">{user.role}</div></div>
+      <TopNav
+        heading={<TopNavHeading heading="ControlLens" />}
+        endContent={
+          <div className="nav-end">
+            {health && (
+              <Badge
+                variant={health.ai_provider === "mock" ? "warning" : "success"}
+                label={health.ai_provider === "mock" ? "Offline demo" : health.model}
+              />
+            )}
+            <Avatar name={user.name} size="sm" tooltip={`${user.name} (${user.role})`} />
+            <Button
+              label="Sign out"
+              variant="ghost"
+              size="sm"
+              clickAction={() => { auth.set(null); setUser(null); nav("/login"); }}
+            />
           </div>
-          <button className="ghost sm" onClick={() => { auth.set(null); setUser(null); nav("/login"); }} title="Sign out"><span className="ico">⏻</span><span className="lbl">Sign out</span></button>
-        </div>
-      </header>
+        }
+      >
+        {items.map(([to, lbl]) => (
+          <TopNavItem key={to} label={lbl} isSelected={path.startsWith(to)} onClick={go(to)} />
+        ))}
+      </TopNav>
       <main className="main">{children}</main>
     </div>
   );
 }
+
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
