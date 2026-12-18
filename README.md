@@ -31,7 +31,11 @@ These are proposed milestones. Shared customer hosting is pending isolation test
 
 Use the single sign-in form with your assigned email and password. Roles are enforced by the API. The seeded accounts below are for isolated demos only.
 
-Open **Control library** to search 20 ITGC templates, the ten-chapter auditor handbook and 1,014 NIST reference entries. See [source, limitations and tailoring](docs/LIBRARY.md).
+Open **Control library** to search 36 ITGC templates, the ten-chapter auditor handbook and 1,014 NIST reference entries. See [source, limitations and tailoring](docs/LIBRARY.md).
+
+## Dashboard
+
+The landing page groups open evidence requests by due date and shows pending reviews by time waiting. Select **Testing & my work** for the heatmap, agent queues and work lists. Sign-off age measures elapsed calendar days since preparation, not a contractual deadline.
 
 ## Contents
 
@@ -65,14 +69,14 @@ ControlLens is built around three rules:
 
 ## Features
 
-### Control library: 20 ITGCs across all 4 domains
+### Control library: 36 ITGCs across all 4 domains
 
 | Domain | Controls |
 |---|---|
-| **APD**: Access to Programs & Data | User provisioning · Terminations · Access review · Privileged access · Passwords / MFA · Segregation of duties · Direct data changes · Privileged activity monitoring |
-| **PC**: Program Change | Change approval · Change testing · Dev / prod separation · Emergency changes · Configuration monitoring |
-| **CO**: Computer Operations | Batch jobs · Backups · Incident management · Interface monitoring |
-| **PD**: Program Development | New system approval · Data migration · Post-implementation review |
+| **APD**: Access to Programs & Data | User provisioning · Terminations · Access review · Privileged access · Passwords / MFA · Segregation of duties · Direct data changes · Privileged activity monitoring · Transfers · Service accounts · Emergency access · Vendor access · Factor resets |
+| **PC**: Program Change | Change approval · Change testing · Dev / prod separation · Emergency changes · Configuration monitoring · Release integrity · Patching · Rollback · Branch protection |
+| **CO**: Computer Operations | Batch jobs · Backups · Incident management · Interface monitoring · Recovery · Logging · Backup isolation · Capacity · Providers |
+| **PD**: Program Development | New system approval · Data migration · Post-implementation review · Requirements traceability · Test data protection |
 
 Each control comes with its **attributes**, **Design procedures**, **Operating procedures** and **evidence to request**. Teams copy controls into an engagement for each in-scope system, then tailor them.
 
@@ -300,7 +304,7 @@ controllens/
 │   │   ├── main.py            App start-up, middleware, static web app
 │   │   ├── config.py          Settings (env vars, CL_ prefix)
 │   │   ├── db.py · models.py  Database and tables
-│   │   ├── library.py         ITGC control library (20 controls)
+│   │   ├── library.py         ITGC control library (36 controls)
 │   │   ├── sampling.py        Sample size table and seeded selection
 │   │   ├── extraction.py      Text from PDF / Excel / Word / CSV
 │   │   ├── workflow.py        Sign-offs, segregation of duties, revocation

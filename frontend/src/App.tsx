@@ -1,3 +1,4 @@
+import Work from "./pages/Work";
 import AllControls from "./pages/Matrix";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -73,6 +74,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={user ? <Navigate to="/home" /> : <Login />} />
             <Route path="/matrix" element={S(<AllControls />)} />
+            <Route path="/work" element={S(<Work />)} />
             <Route path="/home" element={S(<Home />)} />
             <Route path="/engagements" element={S(<Engagements />)} />
             <Route path="/engagements/:eid" element={S(<EngagementPage />)} />

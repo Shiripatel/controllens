@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { api, fmtDate, label } from "../api";
 import { can, useUser } from "../App";
 import { Badge, Empty, ErrorBox, Loading, Modal, Tabs, useAction, useLoad } from "../components/ui";
@@ -32,7 +32,13 @@ export default function ControlWorkspace() {
   const [rightOpen, setRightOpen] = useState(true);
   const [viewing, setViewing] = useState<{ id: number; excerpt?: string } | null>(null);
   const user = useUser();
-  useEffect(() => { setTab("agents"); setAgent(null); setViewing(null); }, [cid]);
+  const search = useLocation().search;
+  useEffect(() => {
+    const view = new URLSearchParams(search).get("view");
+    setTab(view === "requests" ? "requests" : "agents");
+    setAgent(view === "design" || view === "operating" ? view : null);
+    setViewing(null);
+  }, [cid, search]);
   if (err) return <ErrorBox msg={err} />;
   if (!c || !evidence || !notes || String(c.id) !== cid) return <Loading />;
   const idx = FLOW.findIndex(([k]) => k === c.status);

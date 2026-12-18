@@ -1,63 +1,67 @@
-import { useEffect } from "react";
-import { AgentSummary } from "./Matrix";
-import Progress from "./Progress";
-import { Link } from "react-router-dom";
-import { api, label } from "../api";
-import { can, useUser } from "../App";
-import { Badge, ErrorBox, Loading, useLoad } from "../components/ui";
+import {useEffect,useState} from "react";
+import {Link} from "react-router-dom";
+import {api} from "../api";
+import {ErrorBox,Loading,useLoad} from "../components/ui";
 
-function Section({ title, hint, items, empty, render }: { title: string; hint: string; items: any[]; empty: string; render: (x: any) => any }) {
-  return (
-    <section className="work">
-      <div className="work-h"><h3>{title}</h3><span className="work-n">{items.length}</span><span className="muted small">{hint}</span></div>
-      {items.length === 0 ? <div className="work-empty muted">{empty}</div> : (
-        <div className="work-list">{items.map((x, i) => (
-          <Link key={i} to={`/controls/${x.id}`} className="work-item">
-            <span className="work-ref">{x.ref}</span>
-            <span className="work-main">{render(x)}</span>
-            <span className="muted small work-eng">{x.engagement}</span>
-          </Link>
-        ))}</div>
-      )}
-    </section>
-  );
+type Item={id:number;ref:string;title:string;engagement_id:number;mine:boolean};
+type RequestItem=Item & {request_id:number;due:string|null};
+type Review=Item & {stage:string;submitted:string;for_review:boolean};
+type Snapshot={engagements:Record<string,string>;requests:RequestItem[];reviews:Review[]};
+const day=(date:Date)=>Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000;
+const short=(d:Date)=>d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
+const buckets=["Overdue","Today","Next 7 days","Later","No date"];
+function bucket(due:string|null,today:number){
+  if(!due)return 4;
+  const days=Date.parse(due)/86400000-today;
+  return days<0?0:days===0?1:days<=7?2:3;
 }
 
-export default function Home() {
-  const user = useUser();
-  const [w, refresh, err] = useLoad<any>(() => api.get("/me/work"), []);
-  useEffect(() => {
-    const timer = setInterval(() => { if (!document.hidden) refresh(); }, 10000);
-    return () => clearInterval(timer);
-  }, [refresh]);
-  if (err) return <ErrorBox msg={err} />;
-  if (!w) return <Loading />;
-  const reviewer = can(user, "reviewer");
-  const total = w.to_prepare.length + w.to_review.length + w.notes.length + w.requests.length;
-  return (
-    <div className="page home">
-      <Progress controls={w.controls ?? []} />
-      <div><h2>Agent activity &amp; follow-up</h2><p className="muted">Control counts across all accessible active engagements · Select a queue to investigate</p><AgentSummary rows={w.controls} /></div>
-      <div className="page-head">
-        <div><h2>My work</h2><p className="muted">{total === 0 ? "No pending actions across active engagements." : `${total} pending across all active engagements for ${user.name.split(" ")[0]}.`}</p></div>
-        <Link to="/engagements"><button className="ghost">All engagements</button></Link>
-      </div>
-      <div className="work-grid">
-        <div className="work-col">
-          {reviewer && <Section title="To review" hint="Prepared and waiting for your sign-off" items={w.to_review} empty="No controls are waiting for your review."
-            render={(x) => <><b>{x.title}</b><Badge v={x.status} /></>} />}
-          <Section title="To prepare" hint="Controls assigned to you" items={w.to_prepare} empty="You have no controls to prepare."
-            render={(x) => <><b>{x.title}</b><Badge v={x.status} /></>} />
-        </div>
-        <div className="work-col">
-          <Section title="Review notes" hint="Open notes on your controls" items={w.notes} empty="No open review notes."
-            render={(x) => <><span>{x.note}</span><Badge v={x.severity} text={`${label(x.severity)} · ${x.note_status}`} /></>} />
-          <Section title="Open requests" hint="Evidence you are waiting on" items={w.requests} empty="No open evidence requests."
-            render={(x) => <><span>{x.request}</span>{x.due_date && <span className="muted small">Due {x.due_date}</span>}</>} />
-          {w.waiting.length > 0 && <Section title="With the reviewer" hint="You prepared these; nothing to do yet" items={w.waiting} empty=""
-            render={(x) => <><b>{x.title}</b><Badge v={x.status} /></>} />}
-        </div>
-      </div>
-    </div>
-  );
+export default function Home(){
+ const [data,reload,error]=useLoad<Snapshot>(()=>api.get("/me/dashboard"),[]);
+ const [eng,setEng]=useState(""),[mine,setMine]=useState(false);
+ const [range,setRange]=useState(-1),[reviewOnly,setReviewOnly]=useState(false);
+ useEffect(()=>{const timer=setInterval(()=>{if(!document.hidden)reload()},30000);return ()=>clearInterval(timer)},[reload]);
+ if(error)return <ErrorBox msg={error}/>;
+ if(!data)return <Loading/>;
+ const today=day(new Date());
+ const inScope=(x:Item)=>!eng||String(x.engagement_id)===eng;
+ const requests=data.requests.filter(x=>inScope(x)&&(!mine||x.mine));
+ const reviews=data.reviews.filter(x=>inScope(x)&&(!mine||x.mine||x.for_review));
+ const counts=buckets.map((_,i)=>requests.filter(r=>bucket(r.due,today)===i).length);
+ const visible=requests.filter(r=>range===-1||bucket(r.due,today)===range);
+ const pending=reviews.filter(r=>!reviewOnly||r.for_review);
+ const scope=eng+String(mine);
+ return <div className="page home audit-home">
+   <div className="cl-head"><div><h1>Dashboard</h1><span className="muted">Active engagements · {new Date().toLocaleDateString(undefined,{dateStyle:"long"})}</span></div>
+   <div className="cl-select"><select aria-label="Assignment" value={mine?"mine":"all"} onChange={e=>setMine(e.target.value==="mine")}><option value="all">All accessible work</option><option value="mine">My assignments</option></select>
+   <select aria-label="Engagement" value={eng} onChange={e=>setEng(e.target.value)}><option value="">All engagements</option>{Object.entries(data.engagements).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+   <Link to="/work">Testing &amp; my work →</Link></div></div>
+   <section className="cl-panel"><div className="cl-head"><h2>Request timeline</h2><button className="ghost sm" onClick={()=>setRange(-1)}>All open ({requests.length})</button></div>
+   <div className="due-strip">{buckets.map((name,i)=><button key={name} aria-pressed={range===i} onClick={()=>setRange(range===i?-1:i)}>
+    <span>{name}</span><b>{counts[i]}</b><i style={{width:(100*counts[i]/Math.max(requests.length,1))+"%"}}/></button>)}</div></section>
+   <div className="audit-pair">
+    <Queue key={"req"+scope+range} title={range<0?"Evidence requests":buckets[range]+" · Requests"} items={visible} names={data.engagements} today={today}/>
+    <Queue key={"rev"+scope+reviewOnly} title="Pending sign-offs" items={pending} names={data.engagements} today={today}
+      action={<button className="ghost sm" aria-pressed={reviewOnly} onClick={()=>setReviewOnly(!reviewOnly)}>{reviewOnly?"Show all":"For my review ("+reviews.filter(x=>x.for_review).length+")"}</button>}/>
+   </div>
+ </div>;
+}
+
+function Queue({title,items,names,today,action}:{title:string;items:(Review|RequestItem)[];names:Snapshot["engagements"];today:number;action?:React.ReactNode}){
+ const [page,go]=useState(0);
+ const max=Math.max(0,Math.ceil(items.length/4)-1),current=Math.min(max,page);
+ return <section className="cl-panel"><div className="cl-head"><h2>{title} · {items.length}</h2>{action}</div>
+ {!items.length&&<p className="muted">{"No "+(action?"sign-offs pending":"open requests")+" in this view."}</p>}
+ {items.slice(current*4,current*4+4).map(x=>{
+   const request="due" in x;
+   const date=request?x.due&&new Date(x.due+"T12:00:00"):new Date(x.submitted);
+   const age=date?today-day(date):0;
+   return <Link className="audit-item" key={request?x.request_id:x.id} to={"/controls/"+x.id+"?view="+(request?"requests":x.stage)}>
+    <div><small>{x.ref} · {names[x.engagement_id]}</small><strong>{x.title}</strong></div>
+    <div className={request&&age>0?"late":""}>{request?(date?"Due "+short(date):"No date"):(x.stage==="design"?"Design":"Operating")}
+    <small>{request?(age>0?age+"d overdue":date&&age===0?"Today":""):(x.for_review?"Your review · ":"")+Math.max(0,age)+"d waiting"}</small></div>
+   </Link>;
+ })}
+ {max>0&&<div className="cl-head"><small>Page {current+1} of {max+1}</small><div><button className="ghost sm" disabled={!current} onClick={()=>go(current-1)}>Previous</button> <button className="ghost sm" disabled={current===max} onClick={()=>go(current+1)}>Next</button></div></div>}
+ </section>;
 }

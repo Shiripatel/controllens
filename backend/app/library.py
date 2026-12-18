@@ -8,6 +8,8 @@ the design effectiveness (DE) procedures, the operating effectiveness
 Engagement teams copy a template into an engagement and can then tailor it.
 """
 
+from .itgc_extensions import build_templates
+
 DOMAINS = {
     "APD": "Access to Programs and Data",
     "PC": "Program Change",
@@ -337,4 +339,6 @@ LIBRARY = [
        ["Post-implementation review report", "Issue log"]),
 ]
 
+DEMO_LIBRARY = tuple(LIBRARY)
+LIBRARY.extend(build_templates(_t))
 LIBRARY_BY_REF = {c["ref"]: c for c in LIBRARY}

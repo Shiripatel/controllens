@@ -328,15 +328,59 @@ def export_csv(eid: int, db: Session = Depends(get_db), user: User = Depends(cur
                              headers={"Content-Disposition": f'attachment; filename="{fname}"'})
 
 
-@router.get("/me/work")
-def my_work(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    """What needs this user's attention, across the engagements they can open."""
-    from ..security import ROLE_RANK
+def _active_controls(db, user):
     q = db.query(Control).join(Engagement, Engagement.id == Control.engagement_id).filter(Engagement.status == "active")
     if user.role not in ("admin", "manager"):
         q = q.join(EngagementMember, EngagementMember.engagement_id == Engagement.id).filter(
             EngagementMember.user_id == user.id)
-    controls = q.order_by(Control.engagement_id, Control.ref).all()
+    return q.order_by(Control.engagement_id, Control.ref).all()
+
+
+@router.get("/me/dashboard")
+def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Open evidence deadlines and pending independent reviews in active engagements."""
+    from datetime import timezone
+    from ..security import ROLE_RANK
+    controls = _active_controls(db, user)
+    by_id = {c.id: c for c in controls}
+    ids = list(by_id) or [-1]
+    requests = db.query(EvidenceRequest).filter(
+        EvidenceRequest.control_id.in_(ids), EvidenceRequest.status == "open"
+    ).order_by(EvidenceRequest.due_date.is_(None), EvidenceRequest.due_date, EvidenceRequest.id)
+    prepared = {}
+    for sign in db.query(SignOff).filter(SignOff.control_id.in_(ids), SignOff.kind == "prepare",
+                                        SignOff.revoked.is_(False)).order_by(SignOff.id):
+        prepared[(sign.control_id, sign.stage)] = sign
+
+    def entry(c):
+        return dict(id=c.id, ref=c.ref, engagement_id=c.engagement_id,
+                    mine=user.id in (c.preparer_id, c.reviewer_id))
+
+    reviews = []
+    for c in controls:
+        if c.status not in ("design_prepared", "operating_prepared"):
+            continue
+        stage = c.status.split("_")[0]
+        sign = prepared.get((c.id, stage))
+        if not sign:
+            continue
+        stamp = sign.at if sign.at.tzinfo else sign.at.replace(tzinfo=timezone.utc)
+        mine = (ROLE_RANK[user.role] >= ROLE_RANK["reviewer"] and
+                c.reviewer_id in (None, user.id) and sign.user_id != user.id)
+        reviews.append(dict(entry(c), title=c.title, stage=stage, submitted=stamp.isoformat(), for_review=mine))
+    return {
+        "engagements": {c.engagement_id: f"{c.engagement.client} · {c.engagement.name}" for c in controls},
+        "requests": [dict(entry(by_id[r.control_id]), request_id=r.id, title=r.title, due=r.due_date)
+                     for r in requests],
+        "reviews": sorted(reviews, key=lambda x: x["submitted"]),
+    }
+
+
+@router.get("/me/work")
+def my_work(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """What needs this user's attention, across the engagements they can open."""
+    from ..security import ROLE_RANK
+    controls = _active_controls(db, user)
     by_id = {c.id: c for c in controls}
     ids = list(by_id) or [-1]
 

@@ -10,10 +10,10 @@ type Entry={ref:string;title:string;domain:string;family:string;kind:string;stat
 type Engagement={id:number;name:string;client:string;status:string};
 const normalize=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 export default function LibraryPage(){
- const [tab,select]=useState("NIST catalog");
+ const [tab,select]=useState("ITGC templates");
  return <div className="page mx-page kb">
   <div><h1>IT audit library</h1><p className="muted">Select a requirement, inspect its assessment guidance and tailor it to an engagement.</p></div>
-  <div className="tabs">{["NIST catalog","ITGC templates","Auditor handbook"].map(x=><button key={x} aria-pressed={tab===x} className={x===tab?"active":""} onClick={()=>select(x)}>{x}</button>)}</div>
+  <div className="tabs">{["ITGC templates","Auditor handbook","NIST catalog"].map(x=><button key={x} aria-pressed={tab===x} className={x===tab?"active":""} onClick={()=>select(x)}>{x}</button>)}</div>
   {tab==="NIST catalog"?<Catalog/>:tab==="ITGC templates"?<Templates/>:<Handbook/>}
  </div>;
 }

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from . import audit
 from .config import get_settings
 from .extraction import extract
-from .library import LIBRARY
+from .library import DEMO_LIBRARY
 from .models import User, Engagement, EngagementMember, System, Control, Evidence
 from .security import hash_password
 
@@ -101,7 +101,7 @@ def run(db: Session):
     db.add_all([sap, ora])
     db.flush()
     first = None
-    for t in LIBRARY:
+    for t in DEMO_LIBRARY:
         c = Control(engagement_id=e.id, system_id=sap.id, library_ref=t["ref"], ref=t["ref"] + "-SAP",
                     domain=t["domain"], title=t["title"], description=t["description"],
                     objective=t["objective"], risk=t["risk"], frequency=t["frequency"], nature=t["nature"],

@@ -25,7 +25,7 @@ export default function Progress({controls}:{controls:Control[]}) {
   const found = filter ? rows.filter(c=>(filter.i<0 || stage(c)===filter.i) && (!filter.domain || c.domain===filter.domain)) : [];
   return <>
     <div className="cl-head">
-      <div><h1>Dashboard</h1><span className="muted">Control testing across active engagements</span></div>
+      <div><h1>Testing overview</h1><span className="muted">Control testing across active engagements</span></div>
       <div className="cl-select">
         <select aria-label="Control assignment" value={scope} onChange={e=>{setScope(e.target.value);setEng("");select(undefined);}}>
           <option value="all">All accessible controls</option><option value="mine">Assigned to me</option>

@@ -80,6 +80,12 @@ def test_full_itgc_flow(client, H):
     assert client.post(f"/api/controls/{cid}/signoffs", json={"stage": "design", "kind": "prepare"},
                        headers=H["prep"]).status_code == 201
 
+    for role in ("prep", "rev"):
+        pending = client.get("/api/me/dashboard", headers=H[role]).json()["reviews"]
+        row = next(x for x in pending if x["id"] == cid)
+        assert row["stage"] == "design" and row["submitted"]
+        assert row["for_review"] == (role == "rev")
+
     # Preparer cannot review own work (SoD) - manager prepared? no: prep did; manager role ok but test prep
     r = client.post(f"/api/controls/{cid}/signoffs", json={"stage": "design", "kind": "review"}, headers=H["prep"])
     assert r.status_code == 403
@@ -93,6 +99,8 @@ def test_full_itgc_flow(client, H):
     r = client.post(f"/api/controls/{cid}/signoffs", json={"stage": "design", "kind": "review"}, headers=H["rev"])
     assert r.status_code == 201 and r.json()["status"] == "design_reviewed"
 
+    assert not any(x["id"] == cid for x in client.get(
+        "/api/me/dashboard", headers=H["rev"]).json()["reviews"])
     # OE without sample fails cleanly
     r = client.post(f"/api/controls/{cid}/runs", json={"agent": "operating"}, headers=H["prep"])
     run = client.get(f"/api/runs/{r.json()['id']}", headers=H["prep"]).json()
@@ -229,3 +237,28 @@ def test_nist_library(client, H):
     assert result.status_code == 201, result.text
     assert result.json()["status"] == "not_started"
     assert client.post(url, headers=h, json=body).status_code == 409
+
+
+
+def test_itgc_expansion(client, H):
+    rows = client.get("/api/library", headers=H["prep"]).json()["controls"]
+    assert len({r["ref"] for r in rows}) == len(rows) == 36
+    assert all(r["attributes"] and r["expected_evidence"] and r["design_procedures"]
+               and r["operating_procedures"] for r in rows)
+    eid = apd01(client, H)["engagement_id"]
+    response = client.post(f"/api/engagements/{eid}/controls/from-library",
+                           headers=H["prep"], json={"refs": ["PC-06", "CO-05"]})
+    assert response.status_code == 201 and len(response.json()) == 2
+
+
+def test_request_dashboard(client, H):
+    assert client.get("/api/me/dashboard").status_code == 401
+    h = H["prep"]
+    cid = apd01(client, H)["id"]
+    for due in (None, "2026-01-03"):
+        result = client.post(f"/api/controls/{cid}/requests", headers=h,
+                             json={"title": "Approval log", "due_date": due})
+        assert result.status_code == 201
+        rid = result.json()["id"]
+        rows = client.get("/api/me/dashboard", headers=h).json()["requests"]
+        assert any(x["request_id"] == rid and x["due"] == due for x in rows)
