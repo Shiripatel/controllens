@@ -306,3 +306,39 @@ def test_agent_setup(client,H):
     assert run.status_code == 202
     result = client.get("/api/runs/"+str(run.json()["id"]),headers=h).json()
     assert result["steps"][1]["output"]["attributes"][0]["procedures"] == plan
+
+
+
+def test_passage_retrieval():
+    from types import SimpleNamespace
+    from app.agents.design_plan import passages
+    text = "[page 1]\n" + ("unrelated text " * 5000) + "\n[page 2]\nAuthorization required."
+    hit = passages(SimpleNamespace(extracted_text=text), "Authorization")
+    assert hit[0]["location"].startswith("page 2")
+    assert "Authorization" in hit[0]["text"] and "unrelated" not in hit[0]["text"]
+
+
+def test_approved_design_plan(client, H):
+    h = H["prep"]
+    root = f"/api/controls/{apd01(client,H)['id']}"
+    ids = [e["id"] for e in client.get(root+"/evidence",headers=h).json() if e["purpose"]=="design"]
+    plan = client.post(root+"/design-plan", headers=h, json={"evidence_ids":ids}).json()
+    body = {"agent":"design","approval":plan,"evidence_ids":ids,"confirmed_version":plan["version"]}
+    for row in plan["rows"]:
+        row["evidence_ids"] = [ids[0]]
+        row["procedures"] = ["Check approved procedure"]
+    assert client.post(root+"/runs", headers=h, json={**body,"approval":dict(plan,fingerprint="stale")}).status_code==409
+    plan["rows"][0]["evidence_ids"] = []
+    assert client.post(root+"/runs", headers=h, json=body).status_code==422
+    plan["rows"][0]["evidence_ids"] = [-1]
+    assert client.post(root+"/runs", headers=h, json=body).status_code==422
+    plan["rows"][0]["evidence_ids"] = [ids[0]]
+    r = client.post(root+"/runs", headers=h, json=body)
+    assert r.status_code == 202,r.text
+    run = client.get(f"/api/runs/{r.json()['id']}", headers=h).json()
+    assert run["status"]=="succeeded", run["error"]
+    assert run["result"]["plan"]["attributes"][0]["procedures"]==["Check approved procedure"]
+    assert run["result"]["proposed_conclusion"]["design"] == "insufficient_evidence"
+    for a in run["result"]["evaluation"]["attribute_results"]:
+        assert all(q["evidence_id"] == f"E{ids[0]}" for q in a["citations"])
+    assert "Check approved procedure" in client.get(root+"/workpaper.html",headers=h).text

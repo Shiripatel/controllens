@@ -205,6 +205,7 @@ class AgentRun(Base):
     model: Mapped[str] = mapped_column(String(80), default="")
     prompt_version: Mapped[str] = mapped_column(String(20), default="")
     input_hash: Mapped[str] = mapped_column(String(64), default="")
+    approved_plan: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     evidence_ids: Mapped[list] = mapped_column(JSON, default=list)
     steps: Mapped[list] = mapped_column(JSON, default=list)  # [{key, title, status, output, started, finished}]
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)

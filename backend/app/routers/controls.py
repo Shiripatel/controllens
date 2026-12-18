@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import audit, serializers as S, workflow
+from ..agents import design_plan
 from ..agents import design, operating, reviewer, prompts, intake
 from ..agents.common import input_hash
 from ..agents.llm import provider_name
@@ -303,7 +304,22 @@ def make_sample(cid: int, body: SampleIn, db: Session = Depends(get_db), user: U
 
 
 # ------------------------------------------------------------------- agents
+class DesignSelection(BaseModel):
+    evidence_ids: list[int]
+
+
+@router.post("/controls/{cid}/design-plan")
+def design_preview(cid: int, body: DesignSelection, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    c = get_control(db, cid, user, write=True)
+    files = db.query(Evidence).filter(Evidence.control_id == cid, Evidence.deleted.is_(False),
+                                      Evidence.id.in_(body.evidence_ids)).order_by(Evidence.id).all()
+    if not files or len(files) != len(body.evidence_ids):
+        raise HTTPException(422, "Refresh the selected control documents.")
+    return design_plan.preview(c, files)
+
+
 class RunIn(BaseModel):
+    approval: design_plan.Approval | None = None
     agent: str
     matrix: bool = False
     confirmed_version: int | None = None
@@ -343,14 +359,21 @@ def start_run(cid: int, body: RunIn, bg: BackgroundTasks, db: Session = Depends(
         ev = [e for e in ev if e.id in selected]
         if body.agent != "reviewer" and not any(e.purpose != "population" for e in ev):
             raise HTTPException(422, "Choose supporting documents, not just a population.")
-    h = input_hash(version, S.control(c, full=True), [(e.id, e.sha256) for e in ev])
-    run = AgentRun(control_id=cid, agent=body.agent, prompt_version=version, input_hash=h,
+    plan = None
+    if body.approval is not None:
+        if body.agent != "design" or not body.evidence_ids:
+            raise HTTPException(422, "A design plan requires explicit evidence selection.")
+        plan = design_plan.approve(c, ev, body.approval, user)
+    h = input_hash(version, S.control(c, full=True), [(e.id, e.sha256) for e in ev], plan)
+    run = AgentRun(control_id=cid, agent=body.agent, approved_plan=plan, prompt_version=version, input_hash=h,
                    evidence_ids=[e.id for e in ev],
                    created_by=user.id, provider=provider_name())
     db.add(run)
     if body.agent in ("design", "operating"):
         workflow.mark_in_progress(db, c, body.agent, user)
     db.flush()
+    if plan:
+        _log(db, user, "design.plan.approved", c, {"run": run.id, "plan_hash": input_hash(plan)})
     _log(db, user, f"agent.{body.agent}.started", c, {"run": run.id, "prompt_version": version, "documents": run.evidence_ids},
          entity="agent_run", entity_id=run.id)
     db.commit()

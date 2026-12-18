@@ -485,6 +485,10 @@ function DesignResult({ r, c }: any) {
         <div className="row gap"><span className="muted small">Agent proposes</span><Badge v={r.proposed_conclusion.design} text={`Design: ${label(r.proposed_conclusion.design)}`} /><Badge v={r.proposed_conclusion.implementation} text={label(r.proposed_conclusion.implementation)} /></div>
       </div>
       <p className="muted">{ev.summary}</p>
+      {r.plan?.approved_at&&<details><summary>Approved plan · {fmtDate(r.plan.approved_at)} · User #{r.plan.approved_by}</summary>
+        <p>{r.proposed_conclusion.basis}</p>
+        {r.plan.attributes.map((row:any)=><p key={row.attribute_id}><b>{row.attribute_id} · {row.text}</b><br/>{row.procedures.join(" · ")}<br/>Sources {row.evidence_ids.map((x:number)=>"E"+x).join(", ")}</p>)}
+      </details>}
       <div className="res-head"><span>Attribute</span><span>Design</span><span>In place</span><span>
         <button className="linkbtn" onClick={() => setOpen(all ? {} : Object.fromEntries(ev.attribute_results.map((a: any) => [a.attribute_id, true])))}>{all ? "Collapse all" : "Expand all"}</button></span></div>
       {ev.attribute_results.map((a: any) => {
@@ -500,7 +504,8 @@ function DesignResult({ r, c }: any) {
             {on && (
               <div className="res-detail">
                 {a.downgraded && <div className="warn-text small">Lowered by the citation check: the quote could not be verified.</div>}
-                <div>{a.reasoning}</div>
+                <div><b>Audit rationale</b> · {a.reasoning}</div>
+                {a.passages?.length>0&&<details><summary>Retrieved passages ({a.passages.length})</summary>{a.passages.map((p:any,i:number)=><p key={i}>E{p.id} · {p.location} · {p.terms.join(", ")||"Short document"}</p>)}</details>}
                 <Citations list={a.citations} />
               </div>
             )}

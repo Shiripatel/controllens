@@ -1,5 +1,16 @@
 # Agents
 
+## Supervised design and implementation
+
+In an individual design test, select documents and choose Review design plan. The preview endpoint reads extracted text locally. It proposes document matches per attribute and starts with the saved standard procedures. Review the excerpts, edit procedures and correct source selections. Approve plan & run saves the mapping, approver, time and control context on the run (migration 0003). This action is distinct from signing a conclusion.
+
+1. Upload stores the source and extracts up to 200,000 characters per document. Intake is separate and may call the configured model using the first 20,000 characters.
+2. The design preview splits available text into 1,400-character windows with 160-character overlap inside page or worksheet boundaries. Locations are extracted-text offsets. Matching uses English keyword overlap without embeddings. This does not reconstruct spreadsheet row identities or perform OCR.
+3. At execution the approved attributes and edited procedures guide passage selection within the prompt budget. The model receives a shared pool of selected passages. Citation checks restrict each result to its mapped documents and require a full normalized quote in a retrieved passage. A verified quote proves text presence only. Unsupported claims and offline keyword matches require human assessment.
+4. Inspect the approved plan, retrieved locations and rationale in the results. Workpaper export includes approved procedures and references. Live model quality still needs evaluation.
+
+The plan is saved on submission. Draft editing is browser-local. Bulk matrix and legacy API calls without approval retain the earlier execution path. This feature does not add a durable worker or enforce approval on every API client.
+
 ## Start agent
 
 Design and operating tests in the individual control workspace start with a control brief. Review the description and objective, edit risks and attributes, then tailor the procedures. Documents can be managed in parallel. Uploading a file is a separate action and persists even when setup is cancelled.

@@ -48,9 +48,16 @@ def _run_meta(r):
     if not r:
         return '<p class="muted">Agent has not run.</p>'
     ids = ", ".join(f"E{i}" for i in (r.evidence_ids or [])) or "None"
+    plan = ""
+    if r.approved_plan:
+        approved = r.approved_plan
+        plan = f"<h4>Design plan approved by user #{approved['approved_by']} · {h(approved['approved_at'])}</h4>"
+        for row in approved["attributes"]:
+            refs = ", ".join(f"E{x}" for x in row["evidence_ids"])
+            plan += f"<p>{h(row['text'])} · {h(refs)}<br>{h(' · '.join(row['procedures']))}</p>"
     return (f'<p class="muted mono">Agent run #{r.id} · {h(r.model or r.provider)} · prompt {h(r.prompt_version)} · '
             f'documents {h(ids)} · input hash {h(r.input_hash[:16])} · {r.created_at:%Y-%m-%d %H:%M} UTC · '
-            f'{len(r.guardrail_flags or [])} guardrail flag(s)</p>')
+            f'{len(r.guardrail_flags or [])} guardrail flag(s)</p>{plan}')
 
 
 def _conclusion(v, keys):
