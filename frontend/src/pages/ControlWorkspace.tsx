@@ -304,7 +304,7 @@ function AgentRail({ c, locked, tick, current, onOpen, onStarted, onFinished, on
   }, [active, runs]);
   return (
     <aside className="pane">
-      <div className="pane-head"><b><span className="spark dark">✦</span> Agents</b><button className="icon" onClick={onCollapse} title="Hide">»</button></div>
+      <div className="pane-head"><b><span className="spark dark">✦</span> Agent activity</b><button className="icon" onClick={onCollapse} title="Hide">»</button></div>
       <div className="pane-body">
         {AGENTS.map((a) => {
           const mine = (runs ?? []).filter((r) => r.agent === a.key);
@@ -318,7 +318,7 @@ function AgentRail({ c, locked, tick, current, onOpen, onStarted, onFinished, on
                   onClick={async () => { if (await run(() => api.post(`/controls/${c.id}/runs`, { agent: a.key }))) onStarted(a.key); }}>{running ? "…" : "▶"}</button>}
               </div>
               <div className="railstat">
-                {!last ? <><span className="dot0" /> Not run<div className="muted small">Needs: {a.needs}</div></> : (
+                {!runs ? "Loading…" : !last ? <><span className="dot0" /> Not run<div className="muted small">Needs: {a.needs}</div></> : (
                   <>
                     <Badge v={last.status} text={running ? "Running" : last.status === "succeeded" ? "Finished" : "Failed"} />
                     {running && <LiveSteps id={last.id} />}

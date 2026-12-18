@@ -196,3 +196,16 @@ def test_dashboard_controls(client, H, role):
     assert all(c["domain"] and isinstance(c["mine"], bool) for c in controls)
     if role == "prep":
         assert apd01(client, H)["id"] in {c["id"] for c in controls}
+
+
+
+def test_matrix_readiness_rechecked(client, H):
+    headers = H["prep"]
+    rows = client.get("/api/me/work", headers=headers).json()["controls"]
+    blocked = next(c for c in rows if not c["files"] and not c["signed"])
+    assert blocked["blockers"]["design"] == "Attach supporting evidence"
+    url = f"/api/controls/{blocked['id']}/runs"
+    before = client.get(url, headers=headers).json()
+    response = client.post(url, headers=headers, json={"agent": "design", "matrix": True})
+    assert response.status_code == 409
+    assert client.get(url, headers=headers).json() == before

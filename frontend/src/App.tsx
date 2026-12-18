@@ -1,3 +1,4 @@
+import AllControls from "./pages/Matrix";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, auth, type User } from "./api";
@@ -33,6 +34,7 @@ function Shell({ children }: { children: ReactNode }) {
         <nav>
           <NavLink to="/home" title="Dashboard"><span className="ico">⌂</span><span className="lbl">Dashboard</span></NavLink>
           <NavLink to="/engagements" title="Engagements"><span className="ico">▦</span><span className="lbl">Engagements</span></NavLink>
+          <NavLink to="/matrix">Controls</NavLink>
           <NavLink to="/library" title="Control library"><span className="ico">☰</span><span className="lbl">Control library</span></NavLink>
           {can(user, "manager") && <NavLink to="/audit" title="Audit trail"><span className="ico">⛨</span><span className="lbl">Audit trail</span></NavLink>}
           {user.role === "admin" && <NavLink to="/users" title="Users"><span className="ico">☺</span><span className="lbl">Users</span></NavLink>}
@@ -70,6 +72,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={user ? <Navigate to="/home" /> : <Login />} />
+            <Route path="/matrix" element={S(<AllControls />)} />
             <Route path="/home" element={S(<Home />)} />
             <Route path="/engagements" element={S(<Engagements />)} />
             <Route path="/engagements/:eid" element={S(<EngagementPage />)} />

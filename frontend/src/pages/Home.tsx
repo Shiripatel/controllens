@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { AgentSummary } from "./Matrix";
 import Progress from "./Progress";
 import { Link } from "react-router-dom";
 import { api, label } from "../api";
@@ -23,7 +25,11 @@ function Section({ title, hint, items, empty, render }: { title: string; hint: s
 
 export default function Home() {
   const user = useUser();
-  const [w, , err] = useLoad<any>(() => api.get("/me/work"), []);
+  const [w, refresh, err] = useLoad<any>(() => api.get("/me/work"), []);
+  useEffect(() => {
+    const timer = setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+    return () => clearInterval(timer);
+  }, [refresh]);
   if (err) return <ErrorBox msg={err} />;
   if (!w) return <Loading />;
   const reviewer = can(user, "reviewer");
@@ -31,6 +37,7 @@ export default function Home() {
   return (
     <div className="page home">
       <Progress controls={w.controls ?? []} />
+      <div><h2>Agent activity &amp; follow-up</h2><p className="muted">Control counts across all accessible active engagements · Select a queue to investigate</p><AgentSummary rows={w.controls} /></div>
       <div className="page-head">
         <div><h2>My work</h2><p className="muted">{total === 0 ? "No pending actions across active engagements." : `${total} pending across all active engagements for ${user.name.split(" ")[0]}.`}</p></div>
         <Link to="/engagements"><button className="ghost">All engagements</button></Link>

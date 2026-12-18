@@ -42,3 +42,7 @@ flowchart TD
 ## Migration and rollback
 
 Take a verified backup. Inventory tables, file references and audit chain. Create organization and membership tables, then stage nullable ownership keys. Require operator-confirmed mapping of the legacy deployment. Stop on unknown ownership. Preserve existing signed records and event hashes. Reconcile counts, foreign keys, file hashes and sign-offs. Enforce mandatory ownership and scoped constraints before enabling writes. Test a second synthetic tenant on PostgreSQL. On failure keep writes paused and restore the verified snapshot before reopening. Never return multi-organization data to an unscoped application.
+
+## Current matrix integration
+
+The [matrix](MATRIX.md) uses the existing engagement authorization and per-control run API. The dashboard and portfolio receive the same control rows for active engagements. The engagement matrix uses its authorized engagement list. Both use the same server-side function to compute prerequisites. The server rechecks matrix submissions before starting each background job. This does not yet provide tenant lifecycle management, durable batch recovery or plan versioning. Move coordination to the scoped worker architecture above before relying on unattended batches.

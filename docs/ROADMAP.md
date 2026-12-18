@@ -8,9 +8,9 @@ The v1.2–v1.4 commits added the control workspace, My Work and journal testing
 |---|---|---|
 | A1 • Tenant foundation | F01–F05 | Two synthetic firms, explicit legacy mapping, verified isolation and suspension |
 | A2 • Team and engagement | F06–F14 | Invite, assign, revoke and independently review within scope |
-| A3 • Product experience | F15–F18 | Public tour, role home and plan enforcement. Pass T01–T10. |
+| A3 • Product experience | F15–F18, F31–F32 | Public tour, role home and plan enforcement. Pass T01–T10. |
 | B • Pilot readiness | F19–F23 | Security review, recovery drill, retention agreement and operational sign-off before real evidence |
-| C • Audit execution | F24–F28 | Reproduce the eight-grant example with evidence references and independent approval |
+| C • Audit execution | F24–F28, F33–F34 | Reproduce the eight-grant example with evidence references and independent approval |
 | D • Expansion | F29–F30 | Review portal isolation and billing reconciliation before rollout |
 
 ## First sprint • A1
@@ -74,3 +74,7 @@ The following original targets are retained for reference. Their version numbers
 - [ ] Roll forward to the next period
 - [ ] Continuous control monitoring on live data
 - [ ] Multi-tenant (one firm, many clients) with data isolation and retention rules
+
+## Agent execution increment
+
+[RCM and agent supervision](MATRIX.md) is available for synthetic testing ahead of the tenant rollout. F31–F33 need validation under tenant scope. F34 remains planned.

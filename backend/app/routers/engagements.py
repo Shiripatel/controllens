@@ -11,7 +11,8 @@ from .. import audit, serializers as S
 from ..db import get_db
 from ..library import LIBRARY, LIBRARY_BY_REF, DOMAINS, FREQUENCIES
 from ..models import (Evidence, EvidenceRequest, SignOff, Engagement, EngagementMember, System, Control, User, Exception_, ReviewNote,
-                      STATUSES)
+                      STATUSES, AgentRun, Sample)
+from ..sampling import determine_test_type
 from ..security import current_user, require_role, check_engagement_access
 
 router = APIRouter(tags=["engagements"])
@@ -246,11 +247,18 @@ def create_control(eid: int, body: ControlIn, db: Session = Depends(get_db), use
 def list_controls(eid: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     get_engagement(db, eid, user)
     cs = db.query(Control).filter_by(engagement_id=eid).order_by(Control.domain, Control.ref).all()
+    return matrix_rows(db, cs)
+
+
+def matrix_rows(db, cs):
+    """Only accept controls already authorized by the calling route."""
     ids = [c.id for c in cs] or [-1]
     extra = {c.id: {"files": 0, "requests": {"open": 0, "received": 0, "closed": 0}, "signed": [],
                     "open_exceptions": 0} for c in cs}
-    for (cid,) in db.query(Evidence.control_id).filter(Evidence.control_id.in_(ids), Evidence.deleted.is_(False)):
+    for cid, purpose in db.query(Evidence.control_id, Evidence.purpose).filter(Evidence.control_id.in_(ids), Evidence.deleted.is_(False)):
         extra[cid]["files"] += 1
+        if purpose != "population":
+            extra[cid]["support"] = True
     for cid, st in db.query(EvidenceRequest.control_id, EvidenceRequest.status).filter(EvidenceRequest.control_id.in_(ids)):
         extra[cid]["requests"][st] = extra[cid]["requests"].get(st, 0) + 1
     for cid, stage, kind in db.query(SignOff.control_id, SignOff.stage, SignOff.kind).filter(
@@ -258,7 +266,42 @@ def list_controls(eid: int, db: Session = Depends(get_db), user: User = Depends(
         extra[cid]["signed"].append(f"{stage}:{kind}")
     for (cid,) in db.query(Exception_.control_id).filter(Exception_.control_id.in_(ids), Exception_.status == "open"):
         extra[cid]["open_exceptions"] += 1
-    return [dict(S.control(c), **extra[c.id]) for c in cs]
+    users = {uid: name for uid, name in db.query(User.id, User.name).filter(
+        User.id.in_({uid for c in cs for uid in (c.preparer_id, c.reviewer_id) if uid}))}
+    samples = {cid for (cid,) in db.query(Sample.control_id).filter(
+        Sample.control_id.in_(ids), Sample.active.is_(True))}
+    for c in cs:
+        extra[c.id].update(preparer=users.get(c.preparer_id), reviewer=users.get(c.reviewer_id),
+                           sampled=c.id in samples, runs={},
+                           requires_sample=determine_test_type(c.nature, c.frequency)["test_type"] != "non_sampling")
+    for cid, agent, status, rid in db.query(AgentRun.control_id, AgentRun.agent, AgentRun.status, AgentRun.id).filter(
+            AgentRun.control_id.in_(ids), AgentRun.agent.in_(("design", "operating", "reviewer"))
+    ).order_by(AgentRun.id.desc()):
+        extra[cid]["runs"].setdefault(agent, {"status": status, "id": rid})
+    rows = [dict(S.control(c), **extra[c.id]) for c in cs]
+    for row in rows:
+        row["blockers"] = {k: matrix_blocker(row, k) for k in ("design", "operating", "reviewer")}
+    return rows
+
+
+def matrix_blocker(row, agent):
+    runs = row["runs"]
+    if any(r["status"] in ("queued", "running") for r in runs.values()):
+        return "Agent already active"
+    if agent == "reviewer":
+        if not any(runs.get(k, {}).get("status") == "succeeded" for k in ("design", "operating")):
+            return "Finish a testing run"
+        return ""
+    if any(s.startswith(agent + ":") for s in row["signed"]):
+        return "Stage signed off"
+    if not row.get("support"):
+        return "Attach supporting evidence"
+    if agent == "operating":
+        if "design:review" not in row["signed"]:
+            return "Review design first"
+        if row["requires_sample"] and not row["sampled"]:
+            return "Select a sample"
+    return ""
 
 
 @router.get("/engagements/{eid}/export.csv")
@@ -321,6 +364,9 @@ def my_work(db: Session = Depends(get_db), user: User = Depends(current_user)):
                 .order_by(EvidenceRequest.due_date.is_(None), EvidenceRequest.due_date, EvidenceRequest.id)
                 if by_id[r.control_id].preparer_id == user.id]
     # Chart totals include finished controls and never depend on capped action queues.
-    dashboard = [item(c, domain=c.domain, mine=c.id in mine) for c in controls]
+    dashboard = matrix_rows(db, controls)
+    for row in dashboard:
+        c = by_id[row["id"]]
+        row.update(engagement=f"{c.engagement.client}: {c.engagement.name}", mine=c.id in mine)
     return {"controls": dashboard, "to_prepare": to_prepare[:100], "to_review": to_review[:100], "waiting": waiting[:100],
             "notes": notes[:50], "requests": requests[:50]}

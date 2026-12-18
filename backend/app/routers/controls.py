@@ -303,6 +303,7 @@ def make_sample(cid: int, body: SampleIn, db: Session = Depends(get_db), user: U
 # ------------------------------------------------------------------- agents
 class RunIn(BaseModel):
     agent: str
+    matrix: bool = False
 
 
 @router.post("/controls/{cid}/runs", status_code=202)
@@ -311,6 +312,11 @@ def start_run(cid: int, body: RunIn, bg: BackgroundTasks, db: Session = Depends(
     c = get_control(db, cid, user, write=True)
     if body.agent not in AGENTS:
         raise HTTPException(422, "agent must be design, operating or reviewer")
+    if body.matrix:
+        from .engagements import matrix_rows
+        reason = matrix_rows(db, [c])[0]["blockers"][body.agent]
+        if reason:
+            raise HTTPException(409, reason)
     hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
     recent = db.query(AgentRun).filter(AgentRun.created_by == user.id, AgentRun.created_at >= hour_ago).count()
     if recent >= settings.max_runs_per_hour:

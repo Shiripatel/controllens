@@ -36,5 +36,9 @@ All rows are planned acceptance targets. Existing functionality must be retested
 | F28 | C | BR-09 | Workpaper and issues | Export source references, decisions and open findings, block premature closure |
 | F29 | D | BR-03 | Client portal | Restrict respondent access to assigned requests |
 | F30 | D | BR-08 | Subscription lifecycle | Reconcile duplicate billing events and preserve data on downgrade |
+| F31 | A3 | BR-11 | Shared RCM | Filter and sort portfolio and engagement rows, freeze references and export the visible columns |
+| F32 | A3 | BR-11 | Agent queues | Open running, failed, exception, review and evidence queues from the shared dashboard |
+| F33 | C | BR-10 | Bulk testing | Preview blockers, confirm an agent, check eligibility server-side and report individual outcomes |
+| F34 | C | BR-10 | Durable orchestration | Store the approved plan and evidence snapshot, support recovery and prevent duplicate execution on retry |
 
 Use the feature ID in issues, pull requests and test names. A feature closes after automated checks, UI review where applicable and recorded acceptance evidence.

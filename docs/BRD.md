@@ -1,6 +1,6 @@
 # ControlLens SaaS business requirements
 
-Draft 0.1 • 18 December 2026 • Product owner review pending
+Draft 0.2 • 18 December 2026 • Product owner review pending
 
 [Delivery plan](ROADMAP.md) · [Feature register](FEATURES.md) · [Target architecture](SAAS.md) · [Acceptance scenarios](FOUNDATION-UAT.md)
 
@@ -35,6 +35,12 @@ The paying organization is the tenant. An audit firm may serve several clients i
 | BR-07 | Operate a recoverable service | Demonstrate restore, access revocation, protected file handling and failed job recovery before live evidence |
 | BR-08 | Enforce commercial access consistently | Server enforces enabled features and limits. Plan changes preserve prior work. |
 | BR-09 | Make assisted testing reproducible | Each conclusion links to versioned inputs, procedures and human decisions. Missing support stays unresolved. |
+| BR-10 | Supervise agent execution from the RCM | Show eligibility by control, authorize a specific agent run and report every submission or rejection. Only humans conclude and sign. |
+| BR-11 | Distinguish workflow progress from test outcomes | A successful agent run may coexist with insufficient evidence or an ineffective conclusion. Counts reconcile to accessible controls. |
+
+## Operating model
+
+An auditor selects scoped controls and an agent. The platform checks prerequisites, presents blocked items and submits only eligible tests after confirmation. The auditor inspects evidence and draft results, resolves gaps and records a conclusion. A separate authorized reviewer signs off. A file count alone cannot establish evidence sufficiency. See [matrix operating notes](MATRIX.md).
 
 ## Pilot decisions and boundaries
 
