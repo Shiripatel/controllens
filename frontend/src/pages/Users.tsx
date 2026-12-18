@@ -14,7 +14,7 @@ export default function UsersPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Users</h1><p className="muted">Roles: viewer (read only) · preparer · reviewer · manager (all engagements) · admin</p></div>
+        <div><h1>Users</h1><p className="muted">Roles: viewer (read only), preparer, reviewer, manager (all engagements), admin</p></div>
         <button className="primary" onClick={() => setOpen(true)}>Add user</button>
       </div>
       <table className="table">

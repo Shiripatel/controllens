@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, fmtDate, label } from "../api";
 import { can, useUser } from "../App";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Badge, Empty, ErrorBox, Loading, Modal, Tabs, useAction, useLoad } from "../components/ui";
 import { Activity } from "./Engagement";
 import { Citations, EvidenceBody, EvidenceDock, EvidenceTab, RequestsTab } from "./Extras";
@@ -180,13 +181,13 @@ function DetailsPane({ c, locked, refresh, onCollapse }: any) {
       <span className="field-l">{name}</span>
       {["prepare", "review"].map((k) => {
         const s = signs(stage, k)[0];
-        return <span key={k} className={`signchip ${s ? "on" : ""}`} title={s ? `${s.user.name} · ${fmtDate(s.at)}` : "Not signed"}>{s ? "✓" : "○"} {k === "prepare" ? "Prepared" : "Reviewed"}{s ? ` · ${s.user.name.split(" ")[0]}` : ""}</span>;
+        return <span key={k} className={`signchip ${s ? "on" : ""}`} title={s ? `${s.user.name}, ${fmtDate(s.at)}` : "Not signed"}>{s ? <Icon icon="check" /> : null} {k === "prepare" ? "Prepared" : "Reviewed"}{s ? `, ${s.user.name.split(" ")[0]}` : ""}</span>;
       })}
     </div>
   );
   return (
     <aside className="pane">
-      <div className="pane-head"><b>Control details</b><button className="icon" onClick={onCollapse} title="Hide">«</button></div>
+      <div className="pane-head"><b>Control details</b><button className="icon" onClick={onCollapse} title="Hide"><Icon icon="chevronsLeft" /></button></div>
       <div className="pane-body form">
         <div className="signbox">
           <SignRow stage="design" name="Design" />
@@ -266,13 +267,13 @@ function Launcher({ c, evidence, onOpen }: any) {
   };
   return (
     <div className="launcher">
-      <div className="launcher-h"><span className="spark dark">✦</span> Agents<div className="muted small">Pick an agent to start work on this control. Agents draft; you decide and sign off.</div></div>
+      <div className="launcher-h"><span className="spark dark" aria-hidden="true" /> Agents<div className="muted small">Pick an agent to start work on this control. Agents draft; you decide and sign off.</div></div>
       {AGENTS.map((a, i) => (
         <button key={a.key} className="launch" onClick={() => onOpen(a.key)}>
           <span className="launch-n">{i + 1}</span>
           <span className="launch-t"><b>{a.name}</b><span className="muted small">{a.desc}</span>
-            <span className={`small ${ready[a.key][0] ? "good-text" : "warn-text"}`}>{ready[a.key][0] ? "●" : "○"} {ready[a.key][1]}</span></span>
-          <span className="launch-go">Open →</span>
+            <span className={`small ${ready[a.key][0] ? "good-text" : "warn-text"}`}>{ready[a.key][1]}</span></span>
+          <span className="launch-go">Open</span>
         </button>
       ))}
     </div>
@@ -288,7 +289,7 @@ function LiveSteps({ id }: { id: number }) {
     return () => { live = false; clearTimeout(t); };
   }, [id]);
   if (!run?.steps?.length) return <div className="muted small">Starting…</div>;
-  return <ol className="live">{run.steps.map((s: any) => <li key={s.key} className={s.status}>{s.status === "done" ? "✓" : s.status === "failed" ? "✗" : "…"} {s.title}</li>)}</ol>;
+  return <ol className="live">{run.steps.map((s: any) => <li key={s.key} className={s.status}>{s.status === "done" ? <Icon icon="check" /> : s.status === "failed" ? <Icon icon="error" /> : null} {s.title}</li>)}</ol>;
 }
 
 // -------------------------------------------------------- right: agent runs
@@ -304,7 +305,7 @@ function AgentRail({ c, locked, tick, current, onOpen, onStarted, onFinished, on
   }, [active, runs]);
   return (
     <aside className="pane">
-      <div className="pane-head"><b><span className="spark dark">✦</span> Agents</b><button className="icon" onClick={onCollapse} title="Hide">»</button></div>
+      <div className="pane-head"><b><span className="spark dark" aria-hidden="true" /> Agents</b><button className="icon" onClick={onCollapse} title="Hide"><Icon icon="chevronsRight" /></button></div>
       <div className="pane-body">
         {AGENTS.map((a) => {
           const mine = (runs ?? []).filter((r) => r.agent === a.key);
@@ -322,7 +323,7 @@ function AgentRail({ c, locked, tick, current, onOpen, onStarted, onFinished, on
                   <>
                     <Badge v={last.status} text={running ? "Running" : last.status === "succeeded" ? "Finished" : "Failed"} />
                     {running && <LiveSteps id={last.id} />}
-                    <div className="muted small">Run #{last.id} · {fmtDate(last.created_at)}</div>
+                    <div className="muted small">Run #{last.id}, {fmtDate(last.created_at)}</div>
                     <div className="muted small mono">{last.model || last.provider}</div>
                     {last.flags > 0 && <div className="warn-text small">{last.flags} guardrail flag(s)</div>}
                     {last.status === "failed" && <div className="bad-text small">{last.error}</div>}
@@ -369,13 +370,13 @@ function AgentBar({ c, agent, title, locked, state, onDone, onStarted }: any) {
   return (
     <div className="agentbar">
       <div>
-        <div className="agent-name"><span className="spark">✦</span> {title}</div>
+        <div className="agent-name">{title}</div>
         <div className="muted small">{c.ai_provider === "mock" ? "Offline demo mode — keyword matching, no AI. Set an API key for real AI." : "Runs on your evidence only; every claim must cite it."}</div>
       </div>
       <div className="row gap">
         {state.runs.length > 0 && (
           <select value={state.run?.id ?? ""} onChange={(e) => state.select(Number(e.target.value))}>
-            {state.runs.map((r: any) => <option key={r.id} value={r.id}>Run #{r.id} · {label(r.status)} · {fmtDate(r.created_at)}</option>)}
+            {state.runs.map((r: any) => <option key={r.id} value={r.id}>Run #{r.id}, {label(r.status)}, {fmtDate(r.created_at)}</option>)}
           </select>
         )}
         {!locked && <button className="primary" disabled={busy || active} onClick={async () => { if (await run(() => api.post(`/controls/${c.id}/runs`, { agent }))) { state.reload(); onStarted?.(); } }}>{active ? "Running…" : state.runs.length ? "Run again" : "Run agent"}</button>}
@@ -391,7 +392,7 @@ function RunSteps({ run }: { run: any }) {
     <div className="card steps">
       <div className="row between">
         <h4>Agent steps</h4>
-        <div className="muted small mono">{run.model || run.provider} · {run.prompt_version} · {run.input_tokens + run.output_tokens} tokens · input {run.input_hash.slice(0, 10)}</div>
+        <div className="muted small mono">{run.model || run.provider}, prompt {run.prompt_version}, {run.input_tokens + run.output_tokens} tokens, input {run.input_hash.slice(0, 10)}</div>
       </div>
       <ol className="timeline">
         {run.steps.map((s: any, i: number) => (
@@ -501,7 +502,7 @@ function OperatingResult({ r, c }: any) {
               <td className="mono">{it.sample_index}</td><td className="small">{it.label}</td>
               {c.attributes.map((a: any) => {
                 const x = it.results.find((y: any) => y.attribute_id === a.id);
-                return <td key={a.id}><button className={`cell ${x?.result ?? "none"}`} onClick={() => setCell({ it, x, a })}>{x ? (x.result === "pass" ? "✓" : x.result === "fail" ? "✗" : "?") : "—"}</button></td>;
+                return <td key={a.id}><button className={`cell ${x?.result ?? "none"}`} onClick={() => setCell({ it, x, a })}>{x ? (x.result === "pass" ? <Icon icon="check" /> : x.result === "fail" ? <Icon icon="error" /> : "?") : "—"}</button></td>;
               })}
             </tr>
           ))}</tbody>
@@ -509,7 +510,7 @@ function OperatingResult({ r, c }: any) {
       </div>
       <div className="muted small">Click a cell to see the agent's note and evidence.</div>
       {cell && (
-        <Modal title={`Sample #${cell.it.sample_index} · ${cell.a.id}`} onClose={() => setCell(null)} wide>
+        <Modal title={`Sample #${cell.it.sample_index}, ${cell.a.id}`} onClose={() => setCell(null)} wide>
           <p className="muted">{cell.a.text}</p>
           <p><Badge v={cell.x?.result} /> {cell.x?.note}</p>
           <Citations list={cell.x?.citations} />
@@ -631,7 +632,7 @@ function SamplingTab({ c, evidence, locked, refresh }: any) {
             <label>Population file
               <select value={pop} onChange={(e) => setPop(e.target.value)}>
                 <option value="">{info.test_type.method === "test_of_one" ? "None (test of one)" : "Choose…"}</option>
-                {pops.map((p: any) => <option key={p.id} value={p.id}>{p.label} · {p.filename}</option>)}
+                {pops.map((p: any) => <option key={p.id} value={p.id}>{p.label}, {p.filename}</option>)}
               </select>
             </label>
             {pops.length === 0 && <div className="muted small">Upload the population (CSV or Excel with a header row) on the Evidence tab with purpose “Population”.</div>}
@@ -652,7 +653,7 @@ function SamplingTab({ c, evidence, locked, refresh }: any) {
       </div>
       {s ? (
         <div className="card">
-          <div className="row between"><h4>Current sample — {s.sample_size} of {s.population_size}</h4><span className="muted small mono">method {s.method} · seed {s.seed} · {fmtDate(s.created_at)}</span></div>
+          <div className="row between"><h4>Current sample — {s.sample_size} of {s.population_size}</h4><span className="muted small mono">method {s.method}, seed {s.seed}, {fmtDate(s.created_at)}</span></div>
           <p className="muted small">{s.rationale}</p>
           <div className="matrix-wrap">
             <table className="table compact">
@@ -689,7 +690,7 @@ function ReviewTab({ c, notes, locked, refresh, onStarted }: any) {
       {notes.length === 0 ? <Empty title="No review notes" /> : notes.map((n: any) => (
         <div key={n.id} className={`card note ${n.status}`}>
           <div className="row between">
-            <div className="row gap"><Badge v={n.severity} /><Badge v="low" text={n.stage === "design" ? "DE" : "OE"} />{n.source === "reviewer_agent" && <span className="small muted">✦ Reviewer agent</span>}</div>
+            <div className="row gap"><Badge v={n.severity} /><Badge v="low" text={n.stage === "design" ? "DE" : "OE"} />{n.source === "reviewer_agent" && <span className="small muted">Reviewer agent</span>}</div>
             <div className="row gap"><Badge v={n.status} /><span className="muted small">{fmtDate(n.created_at)}</span></div>
           </div>
           <p>{n.text}</p>

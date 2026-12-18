@@ -26,7 +26,7 @@ export default function EngagementPage() {
       <div className="page-head">
         <div>
           <h1>{eng.name}</h1>
-          <p className="muted">{eng.client} · {eng.engagement_type} · Period {eng.period_start} → {eng.period_end}</p>
+          <p className="muted">{eng.client}, {eng.engagement_type}. Period {eng.period_start} to {eng.period_end}</p>
         </div>
         <div className="row gap">
           <button className="ghost" onClick={() => run(() => api.download(`/engagements/${eid}/export.csv`, `${eng.client}_controls.csv`))}>Export CSV</button>
@@ -114,7 +114,7 @@ function ControlsTab({ eng, controls, locked, onChange }: any) {
             <thead><tr><th>Ref</th>{cols.risk && <th>Risk</th>}<th>Control</th>{cols.system && <th>System</th>}{cols.freq && <th>Frequency / nature</th>}{cols.rating && <th>Rating</th>}{cols.files && <th>Files</th>}{cols.requests && <th>Requests</th>}<th>Design</th><th>Operating</th>{cols.signoffs && <th>Sign-offs</th>}<th>Status</th></tr></thead>
             {groups.map(([d, list]) => (
               <tbody key={d}>
-                <tr className="rcm-group"><td colSpan={shown}><b>{d}</b> · {label(d)} <span className="muted">({list.length})</span></td></tr>
+                <tr className="rcm-group"><td colSpan={shown}><b>{d}</b> {label(d)} <span className="muted">({list.length})</span></td></tr>
                 {list.map((c: any) => (
                   <tr key={c.id} className="rcm-row" tabIndex={0} onClick={() => nav(`/controls/${c.id}`)} onKeyDown={(e) => e.key === "Enter" && nav(`/controls/${c.id}`)}>
                     <td className="mono">{c.ref}{c.key_control && <div className="keytag">Key</div>}</td>
@@ -176,7 +176,7 @@ function AddFromLibrary({ eng, onClose, onDone }: any) {
             {items.map((c: any) => (
               <label key={c.ref} className="check">
                 <input type="checkbox" checked={refs.includes(c.ref)} onChange={() => toggle(refs, c.ref, setRefs)} />
-                <span className="mono">{c.ref}</span> {c.title} <span className="muted small">· {c.frequency} · {c.nature}</span>
+                <span className="mono">{c.ref}</span> {c.title} <span className="muted small">{c.frequency}, {c.nature}</span>
               </label>
             ))}
           </div>
@@ -277,7 +277,7 @@ function RequestsTracker({ eid, client }: { eid: number; client: string }) {
   return (
     <>
       <div className="toolbar">
-        <span className="muted">{rows.length} request(s) · {open} still open</span>
+        <span className="muted">{rows.length} request(s), {open} still open</span>
         <div className="spacer" />
         <button className="ghost" onClick={() => run(() => api.download(`/engagements/${eid}/requests.csv`, `${client}_evidence_requests.csv`))}>Export for client (CSV)</button>
       </div>

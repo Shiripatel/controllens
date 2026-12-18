@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, fmtDate, fmtSize } from "../api";
 import { Badge, Empty, Loading, Modal, useAction, useLoad } from "../components/ui";
+import { Icon } from "@astryxdesign/core/Icon";
 
 const isImage = (name: string) => /\.(png|jpe?g)$/i.test(name);
 const isPdf = (name: string) => /\.pdf$/i.test(name);
@@ -67,7 +68,7 @@ export function Citations({ list }: { list: any[] }) {
         const id = Number(String(x.evidence_id).replace(/\D/g, ""));
         return (
           <button key={i} className="cite" title="Open the evidence at this quote" onClick={(e) => { e.stopPropagation(); if (id) (dock ?? setOpen)({ id, excerpt: x.excerpt }); }}>
-            <span className={`ver ${x.verified === true ? "ok" : x.verified === false ? "no" : "na"}`}>{x.verified === true ? "✓" : x.verified === false ? "✗" : "?"}</span>
+            <span className={`ver ${x.verified === true ? "ok" : x.verified === false ? "no" : "na"}`}>{x.verified === true ? <Icon icon="check" /> : x.verified === false ? <Icon icon="error" /> : "?"}</span>
             <span className="mono">{x.evidence_id}</span>{x.locator && <span className="muted small"> {x.locator}</span>} <q>{x.excerpt}</q>
             {x.visual && <span className="muted small"> · image, check by eye</span>}
           </button>
@@ -132,7 +133,7 @@ export function EvidenceTab({ c, evidence, locked, refresh }: any) {
                   <div className="row gap">
                     <span className="mono ref">{e.label}</span><b>{e.filename}</b><Badge v="low" text={e.purpose} />
                     {e.visual && <Badge v="info" text={c.ai_provider === "mock" ? "image (needs AI key)" : "read as image"} />}
-                    <span className="muted small">{fmtSize(e.size)} · {fmtDate(e.uploaded_at)} · <span className="mono" title={e.sha256}>sha {e.sha256.slice(0, 10)}…</span></span>
+                    <span className="muted small">{fmtSize(e.size)}, {fmtDate(e.uploaded_at)}, <span className="mono" title={e.sha256}>sha {e.sha256.slice(0, 10)}…</span></span>
                   </div>
                   <div className="row gap nowrap">
                     <button className="ghost sm" onClick={() => setView(e.id)}>View</button>
@@ -141,11 +142,11 @@ export function EvidenceTab({ c, evidence, locked, refresh }: any) {
                     {!locked && <button className="ghost sm" onClick={() => confirm(`Remove ${e.filename}? The record stays in the audit trail.`) && run(async () => { await api.del(`/evidence/${e.id}`); refresh(); }, "Evidence removed")}>Remove</button>}
                   </div>
                 </div>
-                {e.intake_status === "pending" && <div className="intake muted small"><span className="spark">✦</span> Intake check running…</div>}
+                {e.intake_status === "pending" && <div className="intake muted small">Intake check running…</div>}
                 {e.intake_status === "failed" && <div className="intake warn-text small">Intake check failed: {k.error}</div>}
                 {e.intake_status === "done" && (
                   <div className="intake">
-                    <div><span className="spark dark">✦</span> <b>{k.doc_type}</b>. {k.summary}</div>
+                    <div><b>{k.doc_type}</b>. {k.summary}</div>
                     <div className="row gap small">
                       <span className="muted">Period: {k.period_covered}</span><span className="muted">System: {k.system_identified}</span>
                       {k.supports_attributes?.length > 0 && <span>Supports: {k.supports_attributes.map((a: string) => <span key={a} className="chip" title={attrText(a)}>{a}</span>)}</span>}
@@ -175,7 +176,7 @@ export function RequestsTab({ c, evidence, locked, refresh }: any) {
     <div className="stack">
       <div className="agentbar">
         <div>
-          <div className="agent-name"><span className="spark">✦</span> Evidence request list</div>
+          <div className="agent-name">Evidence request list</div>
           <div className="muted small">Drafts requests from the Design agent's gaps, or from the standard evidence list if the agent has not run yet.</div>
         </div>
         {!locked && <button className="primary" disabled={busy} onClick={async () => {
@@ -198,7 +199,7 @@ export function RequestsTab({ c, evidence, locked, refresh }: any) {
           <thead><tr><th>Request</th><th>Due</th><th>Files received</th><th>Status</th></tr></thead>
           <tbody>{list.map((r) => (
             <tr key={r.id}>
-              <td>{r.title}{r.source === "agent" && <span className="muted small"> · ✦ drafted</span>}{r.detail && <div className="muted small">{r.detail}</div>}</td>
+              <td>{r.title}{r.source === "agent" && <span className="muted small"> drafted by agent</span>}{r.detail && <div className="muted small">{r.detail}</div>}</td>
               <td className="nowrap">{r.due_date ?? "—"}</td>
               <td>{r.evidence_ids.length ? r.evidence_ids.map((id: number) => <div key={id} className="small"><span className="mono">E{id}</span> {label(id)}</div>) : <span className="muted small">None. Upload on the Evidence tab and pick this request.</span>}</td>
               <td><select disabled={locked} value={r.status} onChange={(e) => run(async () => { await api.patch(`/requests/${r.id}`, { status: e.target.value }); done(); })}>

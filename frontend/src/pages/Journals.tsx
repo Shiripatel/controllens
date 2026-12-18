@@ -89,7 +89,7 @@ function Batch({ b, batches, setBid, locked, reload, upload, busy, canDelete, on
             <select value={disp} onChange={(e) => setDisp(e.target.value)}><option value="">All decisions</option>{Object.entries(DISP).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <div className="spacer" />
             {!locked && <button className="primary" disabled={b.explain_status === "running"} onClick={() => run(async () => { await api.post(`/journal-batches/${b.id}/explain`); reload(); })}>
-              <span className="spark">✦</span> {b.explain_status === "running" ? "Writing explanations…" : b.explain_status === "done" ? "Explain more" : "Explain riskiest journals"}</button>}
+              {b.explain_status === "running" ? "Writing explanations…" : b.explain_status === "done" ? "Explain more" : "Explain riskiest journals"}</button>}
           </div>
           {!list ? <Loading /> : list.items.length === 0 ? <Empty title="No journals match these filters" /> : (
             <table className="table">
@@ -97,7 +97,7 @@ function Batch({ b, batches, setBid, locked, reload, upload, busy, canDelete, on
               <tbody>{list.items.map((e: any) => (
                 <tr key={e.id} className={`rcm-row ${sel === e.id ? "sel" : ""}`} tabIndex={0} onClick={() => setSel(e.id)} onKeyDown={(k) => k.key === "Enter" && setSel(e.id)}>
                   <td><span className={`score ${e.band}`}>{e.score}</span></td>
-                  <td><b>{e.ref}</b>{e.explained && <span className="spark" title="Explained"> ✦</span>}</td>
+                  <td><b>{e.ref}</b>{e.explained && <span className="muted small" title="Explained"> explained</span>}</td>
                   <td className="nowrap">{e.date ?? "—"}</td>
                   <td className="num">{money(e.amount)}</td>
                   <td>{e.user || "—"}</td>
@@ -140,7 +140,7 @@ function Detail({ id, locked, tick, onClose, onSaved }: any) {
 
         {e.explanation ? (
           <div className="je-why">
-            <div><span className="spark">✦</span> <b>Why it stands out</b></div>
+            <div><b>Why it stands out</b></div>
             <div>{e.explanation.why_unusual}</div>
             <b>What to check</b>
             <ul>{e.explanation.what_to_check.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul>

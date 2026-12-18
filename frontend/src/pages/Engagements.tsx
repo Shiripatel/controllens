@@ -6,7 +6,7 @@ import { Empty, ErrorBox, Loading, Modal, useAction, useLoad, Badge } from "../c
 
 const initials = (n: string) => n.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase();
 
-/** One bar split by stage: not started · design · operating · complete. */
+/** One bar split by stage: not started, design, operating, complete. */
 function StageBar({ s }: { s: any }) {
   const b = s.by_status;
   const parts = [
@@ -17,7 +17,7 @@ function StageBar({ s }: { s: any }) {
   ] as [string, number, string][];
   return (
     <div>
-      <div className="stagebar" title={parts.map(([l, n]) => `${l}: ${n}`).join(" · ")}>
+      <div className="stagebar" title={parts.map(([l, n]) => `${l}: ${n}`).join(", ")}>
         {parts.filter(([, n]) => n > 0).map(([l, n, c]) => <span key={l} className={c} style={{ flex: n }}>{n}</span>)}
         {s.controls === 0 && <span className="p0" style={{ flex: 1 }}>0</span>}
       </div>
@@ -30,7 +30,7 @@ export function RequestPills({ r }: { r: any }) {
   const total = r.open + r.received + r.closed;
   if (!total) return <span className="muted">—</span>;
   return (
-    <span className="pills" title={`${r.open} open · ${r.received} received · ${r.closed} closed`}>
+    <span className="pills" title={`${r.open} open, ${r.received} received, ${r.closed} closed`}>
       {r.open > 0 && <span className="pill open">{r.open}</span>}
       {r.received > 0 && <span className="pill recv">{r.received}</span>}
       {r.closed > 0 && <span className="pill done">{r.closed}</span>}
