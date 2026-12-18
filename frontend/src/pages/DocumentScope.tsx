@@ -4,9 +4,9 @@ import {Modal,ErrorBox} from "../components/ui";
 import {EvidenceDock} from "./Extras";
 
 type Doc={id:number;filename:string;purpose:string;size:number;readable:boolean;visual:boolean;intake_status:string};
-type Props={agent:string;cid:number;docs:Doc[];demo:boolean;close:()=>void;manage:()=>void;started:()=>void};
+type Props={version?:number;agent:string;cid:number;docs:Doc[];demo:boolean;close:()=>void;manage:()=>void;started:()=>void};
 const names:Record<string,string>={design:"Design effectiveness",operating:"Operating effectiveness",reviewer:"Reviewer"};
-export function DocumentScope({agent,cid,docs,demo,close,manage,started}:Props){
+export function DocumentScope({version,agent,cid,docs,demo,close,manage,started}:Props){
  const review=agent==="reviewer";
  const [ids,setIds]=useState(()=>docs.filter(d=>review||d.purpose===agent||d.purpose==="general").map(d=>d.id));
  const [busy,setBusy]=useState(false);
@@ -14,7 +14,7 @@ export function DocumentScope({agent,cid,docs,demo,close,manage,started}:Props){
  const support=docs.some(d=>ids.includes(d.id)&&d.purpose!=="population");
  async function submit(){
    setBusy(true);report("");
-   try{await api.post("/controls/"+cid+"/runs",{agent,evidence_ids:ids});started()}
+   try{await api.post("/controls/"+cid+"/runs",{agent,evidence_ids:ids,confirmed_version:version});started()}
    catch(e){report(e instanceof Error?e.message:"Could not submit run");setBusy(false)}
  }
  return <Modal title={names[agent]+" · Confirm documents"} wide onClose={()=>{if(!busy)close()}}>

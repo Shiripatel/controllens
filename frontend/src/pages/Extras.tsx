@@ -79,7 +79,7 @@ export function Citations({ list }: { list: any[] }) {
 }
 
 // --------------------------------------------------------------- evidence tab
-export function EvidenceTab({ c, evidence, locked, refresh, onStarted }: any) {
+export function EvidenceTab({ c, evidence, locked, refresh, onStarted, setup }: any) {
   const [file, setFile] = useState<File | null>(null);
   const [purpose, setPurpose] = useState("design");
   const [desc, setDesc] = useState("");
@@ -98,10 +98,10 @@ export function EvidenceTab({ c, evidence, locked, refresh, onStarted }: any) {
           <h3>Control documents</h3>
           <p>Upload a file and classify its purpose. Intake checks start on upload. Confirm the documents for each test before it runs.</p>
           <details><summary>Expected evidence ({c.expected_evidence.length})</summary><ul>{c.expected_evidence.map((x:string,i:number)=><li key={i}>{x}</li>)}</ul></details>
-          <div className="row gap">
+          {!setup&&<div className="row gap">
             <button className="ghost sm" onClick={()=>onStarted("design")}>Select for design</button>
             <button className="ghost sm" onClick={()=>onStarted("operating")}>Select for operating test</button>
-          </div>
+          </div>}
         </section>
       )}
       {!locked && (

@@ -1,3 +1,4 @@
+import AgentSetup from "./AgentSetup";
 import { DocumentScope, RunDocuments } from "./DocumentScope";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
@@ -18,6 +19,8 @@ const AGENTS = [
 export default function ControlWorkspace() {
   const { cid } = useParams();
   const [railTick, setRailTick] = useState(0);
+  const [setup,setSetup]=useState<string|null>(null);
+  const [confirmed,setConfirmed]=useState<number>();
   const [pendingAgent,chooseAgent] = useState<string|null>(null);
   const [centerKey, setCenterKey] = useState(0);
   const [c, reload, err] = useLoad<any>(() => api.get(`/controls/${cid}`), [cid]);
@@ -34,7 +37,7 @@ export default function ControlWorkspace() {
   const user = useUser();
   const search = useLocation().search;
   useEffect(() => {
-    chooseAgent(null); setLeftOpen(false); setRightOpen(false);
+    chooseAgent(null); setSetup(null);setConfirmed(undefined); setLeftOpen(false); setRightOpen(false);
     const view = new URLSearchParams(search).get("view");
     setTab(view === "requests" ? "requests" : "agents");
     setAgent(view === "design" || view === "operating" ? view : null);
@@ -55,12 +58,21 @@ export default function ControlWorkspace() {
   const refresh = () => { reload(); reloadEv(); reloadNotes(); setRailTick((t) => t + 1); };
   const bumpRail = () => setRailTick((t) => t + 1);
   const openAgent = (k: string) => { if (k === "reviewer") { setTab("review"); } else { setTab("agents"); setAgent(k); } };
-  const startAgent = (k:string) => chooseAgent(k);
+  const startAgent = (k:string) => {
+    setConfirmed(undefined);
+    if(k==="reviewer")chooseAgent(k);
+    else {setViewing(null);setLeftOpen(false);setRightOpen(false);setSetup(k)}
+  };
   const props = { c, evidence, notes, locked, refresh, onStarted: startAgent };
   const showLeft = leftOpen && !viewing;
   return (
     <EvidenceDock.Provider value={setViewing}>
-    <div className="page ws-page guided">
+    {setup&&!locked?<div className="page ws-page guided">
+      <AgentSetup key={c.id} c={c} stage={setup} evidence={evidence} refresh={refresh}
+        cancel={()=>setSetup(null)} complete={(next:string|null,version:number)=>{
+          setConfirmed(version);setSetup(null);refresh();go("overview");chooseAgent(next);
+        }}/>
+    </div>:<div className="page ws-page guided">
       <div className="ws-head">
         <div>
           <div className="crumbs"><Link to="/engagements">Engagements</Link> / <Link to={`/engagements/${c.engagement.id}`}>{c.engagement.client} — {c.engagement.name}</Link> / {c.ref}</div>
@@ -74,6 +86,7 @@ export default function ControlWorkspace() {
       {locked && <div className="banner warn">This control is read-only.</div>}
       <div className="flow-tools">
         <button aria-pressed={current==="overview"} onClick={()=>go("overview")}>Workflow</button>
+        <button aria-pressed={current==="evidence"} onClick={()=>go("evidence")}>Documents ({evidence.length})</button>
         <button aria-pressed={showLeft} onClick={()=>{setViewing(null);setRightOpen(false);setLeftOpen(!showLeft)}}>Control details</button>
         <button aria-pressed={current==="requests"} onClick={()=>go("requests")}>Requests</button>
         <button aria-pressed={current==="activity"} onClick={()=>go("activity")}>Activity</button>
@@ -84,7 +97,7 @@ export default function ControlWorkspace() {
         <section className="ws-center">
           {current==="overview" ? <NextStep key={c.id} c={c} evidence={evidence} notes={notes} user={user} locked={locked} tick={railTick}
             goTab={go} openAgent={openAgent} startAgent={startAgent} /> :
-            <FlowSteps c={c} active={current} go={go} count={evidence.length} notes={openNotes}/>}
+            <FlowSteps c={c} active={current} go={go} notes={openNotes}/>}
           {tab === "agents" && agent && (
             <>
 
@@ -108,8 +121,8 @@ export default function ControlWorkspace() {
               onStarted={startAgent} onFinished={refresh} onCollapse={() => setRightOpen(false)} />
           : null}
       </div>
-    </div>
-    {pendingAgent && <DocumentScope key={c.id+"-"+pendingAgent} agent={pendingAgent} cid={c.id}
+    </div>}
+    {pendingAgent && !locked && <DocumentScope version={confirmed} key={c.id+"-"+pendingAgent} agent={pendingAgent} cid={c.id}
       docs={evidence} demo={c.ai_provider==="mock"} close={()=>chooseAgent(null)}
       manage={()=>{chooseAgent(null);go("evidence");reloadEv()}}
       started={()=>{openAgent(pendingAgent);chooseAgent(null);setCenterKey(x=>x+1);bumpRail()}}/>}
@@ -118,10 +131,9 @@ export default function ControlWorkspace() {
 }
 
 // ----------------------------------------------------------------- next step
-function FlowSteps({c,active,go,count,notes}:any){
+function FlowSteps({c,active,go,notes}:any){
   const signed=(stage:string)=>c.signoffs.some((x:any)=>x.stage===stage&&x.kind==="review"&&!x.revoked);
   const steps=[
-    ["evidence","Documents",count+" attached"],
     ["design","Design",signed("design")?"Reviewed":"Design & implementation"],
     ["sampling","Sampling",c.test_type?.test_type==="sampling"?"Population & sample":"Test of one"],
     ["operating","Operating test",signed("operating")?"Reviewed":"Test effectiveness"],
@@ -155,26 +167,24 @@ function NextStep({ c, evidence, notes, user, locked, tick, goTab, openAgent, st
     else if (can(user, "reviewer") && !iPrepared(stage)) { text = `Review the ${stage} work and sign off as reviewer.`; btn = "Open to review"; act = () => openAgent(stage); }
     else { text = "Waiting for the reviewer to sign off. You can run the Reviewer agent to pre-check the work."; btn = "Open review notes"; act = () => goTab("review"); }
   }
-  else if (stage === "design" && !evidence.some((e: any) => e.purpose !== "population")) { text = "Upload the design evidence: policy, procedure or walkthrough."; btn = "Go to documents"; act = () => goTab("evidence"); }
   else if (stage === "operating" && samp.test_type.test_type === "sampling" && !samp.sample) { text = "Select the sample to test."; btn = "Go to sampling"; act = () => goTab("sampling"); }
   else if (runs.find(r=>r.agent===stage)?.status==="failed") {text="The last run failed. Check the error and inputs before retrying.";btn="Inspect run";act=()=>openAgent(stage);}
-  else if (!ok(stage)) { text = stage==="design"?"Choose the policy and walkthrough files to evaluate how this control was designed and implemented.":"Select supporting documents to test the control against its operating criteria."; btn = "Choose documents"; act = () => startAgent(stage); }
+  else if (!ok(stage)) { text = "Confirm the control, review risks and attributes, then set the testing procedures. You can add documents at any time."; btn = "Start agent"; act = () => startAgent(stage); }
   else if (!(stage === "design" ? c.design_conclusion : c.operating_conclusion)) { text = "Check the agent's results, then confirm your conclusion."; btn = "Open results"; act = () => openAgent(stage); }
   else { text = `Sign off the ${stage} work as preparer.`; btn = "Open to sign off"; act = () => openAgent(stage); }
   const focus = done||c.status.endsWith("_prepared")&&openN(stage) ? "review" :
-    btn==="Go to documents"?"evidence":btn==="Go to sampling"?"sampling":busy?.agent==="reviewer"?"review":busy?.agent||stage;
+    btn==="Go to sampling"?"sampling":busy?.agent==="reviewer"?"review":busy?.agent||stage;
   const title=locked?"Review the workpaper":done?"Testing complete":busy?"Testing in progress":
-    focus==="evidence"?"Add supporting documents":focus==="sampling"?"Select the sample":
+    focus==="sampling"?"Select the sample":
     focus==="review"?"Resolve review notes":c.status.endsWith("_prepared")?"Independent sign-off":
     ok(stage)?"Review "+stage+" results":name;
   return <div className="flow-overview">
-    <FlowSteps c={c} active={focus} go={goTab} count={evidence.length} notes={notes.filter((n:any)=>n.status!=="closed").length}/>
+    <FlowSteps c={c} active={focus} go={goTab} notes={notes.filter((n:any)=>n.status!=="closed").length}/>
     <section className="flow-focus">
       <div className="flow-tag">{locked?"Read only":done?"Complete":"Next action"}</div>
       <h2>{title}</h2><p>{text}</p>
       <div className="flow-actions">
         <button className="primary" onClick={()=>act?.()}>{btn} →</button>
-        {btn==="Choose documents"&&<button className="ghost" onClick={()=>goTab("evidence")}>Upload files</button>}
       </div>
     </section>
     <details className="flow-context"><summary>Control objective &amp; risk</summary>
@@ -395,7 +405,7 @@ function AgentBar({ c, agent, title, locked, state, onDone, onStarted }: any) {
             {state.runs.map((r: any) => <option key={r.id} value={r.id}>Run #{r.id} · {label(r.status)} · {fmtDate(r.created_at)}</option>)}
           </select>
         )}
-        {!locked && <button className="primary" disabled={active} onClick={()=>onStarted(agent)}>{active ? "Running…" : state.runs.length ? "Run again" : "Run agent"}</button>}
+        {!locked && <button className="primary" disabled={active} onClick={()=>onStarted(agent)}>{active ? "Running…" : state.runs.length ? "Run again" : "Start agent"}</button>}
       </div>
     </div>
   );

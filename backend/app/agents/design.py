@@ -73,7 +73,7 @@ def run(ctx: RunContext) -> dict:
         return {"attributes": [
             {"attribute_id": a["id"],
              "addresses_risk": f"Helps prevent: {c.risk[:120]}",
-             "procedures": c.design_procedures[:2] or ["Inspect supporting documentation"]}
+             "procedures": c.design_procedures or ["Inspect supporting documentation"]}
             for a in c.attributes], "suggested_additional_attributes": []}
 
     plan = ctx.step("plan", "Map risk to attributes and procedures", lambda: call_structured(

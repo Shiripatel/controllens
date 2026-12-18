@@ -65,7 +65,7 @@ def run(ctx: RunContext) -> dict:
 
     def mock_proc():
         return {"procedures": [{"attribute_id": a["id"],
-                                "test_steps": c.operating_procedures[-2:] or ["Inspect evidence for the sample item"],
+                                "test_steps": c.operating_procedures or ["Inspect evidence for the sample item"],
                                 "pass_criteria": f"Evidence shows: {a['text']}"} for a in c.attributes]}
 
     procs = ctx.step("procedures", "Map attributes to test procedures", lambda: call_structured(

@@ -1,5 +1,13 @@
 # Agents
 
+## Start agent
+
+Design and operating tests in the individual control workspace start with a control brief. Review the description and objective, edit risks and attributes, then tailor the procedures. Documents can be managed in parallel. Uploading a file is a separate action and persists even when setup is cancelled.
+
+Suggestions use the current control metadata and edits, without evidence files. Live mode uses the configured planning model. Offline mode compares against the template or saved control. Auditors accept individual suggestions before saving. Risks are stored one per line in the existing control risk field.
+
+Saving updates the engagement control. Changed design inputs can invalidate prior approvals. The submission endpoint checks the confirmed row version before starting a test. This is not a versioned plan approval service. The reviewer and bulk matrix retain their separate workflows.
+
 ## Control documents
 
 Open a control and choose Documents. Upload files with a purpose and optionally associate an evidence request. Intake runs immediately using the configured provider. Selecting files for testing does not restrict earlier intake processing.

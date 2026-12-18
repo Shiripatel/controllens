@@ -287,3 +287,22 @@ def test_agent_document_scope(client, H):
     run = client.get(f"/api/runs/{queued.json()['id']}", headers=h).json()
     assert run["status"] == "succeeded"
     assert [d["id"] for d in run["steps"][0]["output"]["evidence_files"]] == [f"E{policy}"]
+
+
+def test_agent_setup(client,H):
+    h = H["prep"]
+    root = "/api/controls/" + str(apd01(client,H)["id"])
+    before = client.get(root, headers=h).json()
+    draft = client.post(root+"/suggest-plan",headers=h,json={"description":"Access approval","stage":"design"})
+    assert draft.status_code == 200, draft.text
+    assert draft.json()["provider"] == "mock"
+    assert all(draft.json()[key] for key in ("attributes","risks","procedures"))
+    assert client.get(root,headers=h).json()["row_version"] == before["row_version"]
+    plan = ["Inspect business owner approval", "Verify approval timing", "Trace to granted profile"]
+    updated = client.patch(root,headers=h,json={"row_version":before["row_version"],"design_procedures":plan})
+    assert updated.status_code == 200
+    assert client.post(root+"/runs",headers=h,json={"agent":"design","confirmed_version":before["row_version"]}).status_code == 409
+    run = client.post(root+"/runs",headers=h,json={"agent":"design","confirmed_version":updated.json()["row_version"]})
+    assert run.status_code == 202
+    result = client.get("/api/runs/"+str(run.json()["id"]),headers=h).json()
+    assert result["steps"][1]["output"]["attributes"][0]["procedures"] == plan
