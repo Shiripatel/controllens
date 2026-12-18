@@ -1,0 +1,13 @@
+/**
+ * Cascade layer order for ControlLens + Astryx. Declared once, before any
+ * other stylesheet, so the browser knows the precedence up front.
+ *
+ *   reset        Astryx reset              (lowest)
+ *   app-base     ControlLens element rules — beat the Astryx reset, so plain
+ *                <button>/<input> in ControlLens markup keep their look
+ *   astryx-base  Astryx component styles   — beat app-base, so Astryx
+ *                components are not re-styled by those element rules
+ *   astryx-theme Astryx theme tokens
+ *   app          ControlLens classes       (highest) — the ControlLens look wins
+ */
+@layer reset, app-base, astryx-base, astryx-theme, app;
