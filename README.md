@@ -21,6 +21,12 @@ AI agents draft the audit work. People make the decisions. Every claim is tied t
 
 ---
 
+## SaaS foundation plan
+
+[Roadmap](docs/ROADMAP.md) · [Business requirements](docs/BRD.md) · [Feature register](docs/FEATURES.md) · [Target architecture](docs/SAAS.md) · [Acceptance tests](docs/FOUNDATION-UAT.md)
+
+These are proposed milestones. Shared customer hosting is pending isolation testing and pilot review.
+
 ## Contents
 
 - [Why ControlLens](#why-controllens)
@@ -335,6 +341,8 @@ Interactive API docs (Swagger) are at `http://localhost:8000/docs` when the serv
 ---
 
 ## Roadmap
+
+Start with [organization and membership foundations](docs/ROADMAP.md). The checklist below covers selected product capabilities.
 
 - [x] ITGC library, DE / OE / Reviewer agents, sampling, sign-offs, audit trail
 - [ ] SSO (Azure AD / Okta) and MFA

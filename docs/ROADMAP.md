@@ -1,4 +1,30 @@
-# Roadmap
+# SaaS delivery roadmap
+
+[BRD](BRD.md) · [Feature register](FEATURES.md) · [Target architecture](SAAS.md) · [Foundation UAT](FOUNDATION-UAT.md)
+
+The v1.2–v1.4 commits added the control workspace, My Work and journal testing. Earlier roadmap labels conflicted with shipped work. Use these dependency stages going forward. All are proposed.
+
+| Stage | Scope | Exit gate |
+|---|---|---|
+| A1 • Tenant foundation | F01–F05 | Two synthetic firms, explicit legacy mapping, verified isolation and suspension |
+| A2 • Team and engagement | F06–F14 | Invite, assign, revoke and independently review within scope |
+| A3 • Product experience | F15–F18 | Public tour, role home and plan enforcement. Pass T01–T10. |
+| B • Pilot readiness | F19–F23 | Security review, recovery drill, retention agreement and operational sign-off before real evidence |
+| C • Audit execution | F24–F28 | Reproduce the eight-grant example with evidence references and independent approval |
+| D • Expansion | F29–F30 | Review portal isolation and billing reconciliation before rollout |
+
+## First sprint • A1
+
+1. Engineering records baseline CI results and inventories all ownership paths. QA creates two synthetic organizations.
+2. Data engineering implements reversible migration and explicit legacy mapping. Stop if record counts or hashes differ.
+3. Backend implements operator provisioning, owner invitation issuance, membership context and suspension. Use seeded memberships until invitation acceptance in A2.
+4. QA runs T01 with seeded membership, T02 and T03 against available resources. Record missing worker checks as open until B. Repeat full scenarios with each dependent feature.
+
+Later discovery includes configurable methods, management reporting, finance controls, ERP integrations and continuous monitoring. Revisit after pilot feedback.
+
+## Historical plan
+
+The following original targets are retained for reference. Their version numbers are obsolete.
 
 ## v1.0 (done)
 

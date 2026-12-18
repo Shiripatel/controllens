@@ -1,5 +1,7 @@
 # Architecture
 
+> Historical implementation notes. Some limitations below predate subsequent releases. See the [SaaS target architecture](SAAS.md) and [delivery sequence](ROADMAP.md) for planned changes.
+
 This page explains how ControlLens is built and why it is built that way.
 
 - [1. Big picture](#1-big-picture)
