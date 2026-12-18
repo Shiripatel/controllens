@@ -36,7 +36,13 @@ export default function Work() {
   const total = w.to_prepare.length + w.to_review.length + w.notes.length + w.requests.length;
   return (
     <div className="page home">
-      <Link to="/home">← Dashboard</Link><Progress controls={w.controls ?? []} />
+      <div className="row between">
+        <Link to="/home">← Dashboard</Link>
+        <a href="/demo/ControlLens-Flow.html" target="_blank" rel="noopener noreferrer">
+          Audit rationale demo · Synthetic data ↗
+        </a>
+      </div>
+      <Progress controls={w.controls ?? []} />
       <div><h2>Agent activity &amp; follow-up</h2><p className="muted">Control counts across all accessible active engagements · Select a queue to investigate</p><AgentSummary rows={w.controls} /></div>
       <div className="page-head">
         <div><h2>My work</h2><p className="muted">{total === 0 ? "No pending actions across active engagements." : `${total} pending across all active engagements for ${user.name.split(" ")[0]}.`}</p></div>

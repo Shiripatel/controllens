@@ -33,6 +33,14 @@ Use the single sign-in form with your assigned email and password. Roles are enf
 
 Open **Control library** to search 36 ITGC templates, the ten-chapter auditor handbook and 1,014 NIST reference entries. See [source, limitations and tailoring](docs/LIBRARY.md).
 
+## Audit rationale demo
+
+From the dashboard, open **Testing & my work → Audit rationale demo**. Or download [ControlLens-Flow.html](frontend/public/demo/ControlLens-Flow.html) and open it locally. Select **Start agent** and expand **How was this determined?** to inspect the criteria, supporting records and limitations at each stage.
+
+The scenario follows eight SAP access grants. T004 was approved late. T007 initially lacks evidence and is retested when its ticket arrives. The final workpaper retains both the original gap and the retest. The walkthrough uses fixed synthetic records and simulated approvals. It does not call a model or write to an engagement.
+
+[Sample workpaper](docs/demo/ControlLens-Sample-Workpaper.pdf) · [Review screenshot](docs/demo/ControlLens-Rationale.png)
+
 ## Dashboard
 
 The landing page groups open evidence requests by due date and shows pending reviews by time waiting. Select **Testing & my work** for the heatmap, agent queues and work lists. Sign-off age measures elapsed calendar days since preparation, not a contractual deadline.
