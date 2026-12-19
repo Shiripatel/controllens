@@ -356,3 +356,23 @@ def test_ingestion_report_and_population_guard(client, H):
                        json={"population_evidence_id": r.json()["id"]}).status_code == 422
     stored = client.get(root+"/evidence", headers=h).json()
     assert next(x for x in stored if x["id"] == r.json()["id"])["extraction_report"]["warnings"]
+
+
+
+def test_source_map_receipt(client, H):
+    from hashlib import sha256
+    h = H["prep"]
+    c = apd01(client, H)
+    payload = b"Approval before provisioning.\n" * 90
+    r = client.post(f"/api/controls/{c['id']}/evidence",headers=h,
+                    files={"file":("procedure.txt",payload,"text/plain")}, data={"purpose":"design"})
+    assert r.status_code == 201
+    url = f"/api/evidence/{r.json()['id']}/source-map"
+    assert client.get(url).status_code == 401
+    data = client.get(url,headers=h).json()
+    digest = sha256(payload).hexdigest()
+    assert data["key"] == f"{c['engagement_id']}/{c['id']}/{digest[:16]}_procedure.txt"
+    assert data["sha256"] == digest and len(data["windows"]) > 1
+    assert data == client.get(url,headers=h).json()
+    for window in data["windows"]:
+        assert window["text"] == payload.decode()[window["start"]-1:window["end"]]

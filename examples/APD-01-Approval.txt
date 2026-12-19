@@ -1,0 +1,19 @@
+SYNTHETIC AUDIT EVIDENCE | APD-01 | Northwind training case
+SAP access request ticket RITM-8105 | All times UTC | 2026-05-06
+
+1. Access request
+A documented access request was submitted at 08:15 for user DEMO-421.
+Requested role: SAP Accounts Payable Display. System: SAP production.
+
+2. Authorization
+The request was approved at 09:10 by the assigned manager M-17.
+The approver and the person granting access must be independent.
+
+3. Implementation
+Administrator ADM-92 granted access at 09:35.
+The granted role matches the approved role: SAP Accounts Payable Display.
+
+Auditor exercise
+Compare the two timestamps. Check the approver against an independent
+manager roster and trace the granted role to the underlying SAP log.
+This ticket by itself does not establish population completeness.

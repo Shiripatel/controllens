@@ -49,3 +49,23 @@ def test_word():
     with zipfile.ZipFile(file, "w") as z:
         z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:t>A &amp; B</w:t></w:p></w:document>')
     assert inspect_document(file.getvalue(),"memo.docx")[0].strip()=="A & B"
+
+
+
+def test_windows_keep_sheet_boundaries():
+    from app.source_map import source_windows
+    from types import SimpleNamespace
+    wb = Workbook()
+    wb.active.append(["Source"])
+    wb.active.append(["[page 5]"])
+    sheet = wb.create_sheet("Grants")
+    sheet.append(["user"])
+    sheet.append([None])
+    sheet.append(["U012"])
+    file = io.BytesIO()
+    wb.save(file)
+    text, _, report = inspect_document(file.getvalue(), "access.xlsx")
+    windows = list(source_windows(SimpleNamespace(extracted_text=text, extraction_report=report)))
+    assert len(windows)==2
+    assert "Grants" in windows[1]["location"] and "1–3" in windows[1]["location"]
+    assert "U012" not in windows[0]["text"]

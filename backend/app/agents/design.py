@@ -163,16 +163,20 @@ def run(ctx: RunContext) -> dict:
                 row = mapping[r["attribute_id"]]
                 for citation in r["citations"]:
                     quote = norm(citation.get("excerpt", ""))
-                    citation["verified"] = bool(quote) and any(
-                        citation["evidence_id"] == f"E{eid}" and quote in norm(part["text"])
-                        for eid in row["evidence_ids"] for part in excerpts[r["attribute_id"], eid])
+                    matches = [part for eid in row["evidence_ids"] for part in excerpts[r["attribute_id"], eid]
+                               if quote and citation["evidence_id"] == f"E{eid}" and quote in norm(part["text"])]
+                    citation["verified"] = bool(matches)
+                    if matches:
+                        hit = matches[0]
+                        citation.update(chunk_id=hit["chunk_id"], source_sha256=hit["source_sha256"],
+                                        locator=hit["location"], matching_windows=len(matches))
                 supported = any(cit["verified"] for cit in r["citations"])
                 if ctx.run.provider == "mock":
                     r["design_assessment"] = r["implemented"] = "unable_to_assess"
                     r["reasoning"] += " Keyword matches require human assessment."
                 r["approved_sources"] = row["evidence_ids"]
                 r["approved_procedures"] = row["procedures"]
-                r["passages"] = [{"id": eid, "location": p["location"], "terms": p["terms"]}
+                r["passages"] = [{"id": eid, "location": p["location"], "terms": p["terms"], "chunk_id": p["chunk_id"], "source_sha256": p["source_sha256"]}
                                  for eid in row["evidence_ids"] for p in excerpts[r["attribute_id"], eid]]
                 if not r["passages"] or any(not ctx_doc.extracted_text for ctx_doc in allowed(r["attribute_id"])):
                     supported = False

@@ -1,11 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
 import { api, auth } from "../api";
 import { useAuth } from "../App";
 
 export default function Login() {
   const { setUser } = useAuth();
-  const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
@@ -18,7 +16,6 @@ export default function Login() {
       const r = await api.post("/auth/login", { email, password });
       auth.set(r.token);
       setUser(r.user);
-      nav("/home");
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
 

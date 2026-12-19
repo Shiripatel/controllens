@@ -1,3 +1,4 @@
+import SourceMap from "./SourceMap";
 import ExtractionReport from "./ExtractionReport";
 // Evidence tab (with intake check), citation viewer, and the evidence request list.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -69,7 +70,7 @@ export function Citations({ list }: { list: any[] }) {
         return (
           <button key={i} className="cite" title="Open the evidence at this quote" onClick={(e) => { e.stopPropagation(); if (id) (dock ?? setOpen)({ id, excerpt: x.excerpt }); }}>
             <span className={`ver ${x.verified === true ? "ok" : x.verified === false ? "no" : "na"}`}>{x.verified === true ? "✓" : x.verified === false ? "✗" : "?"}</span>
-            <span className="mono">{x.evidence_id}</span>{x.locator && <span className="muted small"> {x.locator}</span>} <q>{x.excerpt}</q>
+            <span className="mono">{x.evidence_id}</span>{x.locator && <span className="muted small"> {x.locator}</span>} {x.chunk_id&&<span className="mono small"> · {x.chunk_id} </span>}<q>{x.excerpt}</q>
             {x.visual && <span className="muted small"> · image, check by eye</span>}
           </button>
         );
@@ -81,6 +82,7 @@ export function Citations({ list }: { list: any[] }) {
 
 // --------------------------------------------------------------- evidence tab
 export function EvidenceTab({ c, evidence, locked, refresh, onStarted, setup }: any) {
+  const [trace,setTrace]=useState<number|null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [purpose, setPurpose] = useState("design");
   const [desc, setDesc] = useState("");
@@ -94,10 +96,11 @@ export function EvidenceTab({ c, evidence, locked, refresh, onStarted, setup }: 
   const attrText = (id: string) => c.attributes.find((a: any) => a.id === id)?.text ?? id;
   return (
     <>
+      {trace!==null&&<SourceMap id={trace} close={()=>setTrace(null)}/>}
       {!locked && (
         <section className="card doc-intro">
           <h3>Control documents</h3>
-          <p>Upload a file and classify its purpose. Intake checks start on upload. Confirm the documents for each test before it runs.</p>
+          <p>Files are saved on the application server. {c.ai_provider==="mock"?"Offline demo. No live model calls.":"Intake starts on upload and may share content with the configured model."} Use synthetic evidence for this demo.</p>
           <details><summary>Expected evidence ({c.expected_evidence.length})</summary><ul>{c.expected_evidence.map((x:string,i:number)=><li key={i}>{x}</li>)}</ul></details>
           {!setup&&<div className="row gap">
             <button className="ghost sm" onClick={()=>onStarted("design")}>Select for design</button>
@@ -112,7 +115,9 @@ export function EvidenceTab({ c, evidence, locked, refresh, onStarted, setup }: 
           const fd = new FormData();
           fd.append("file", file); fd.append("purpose", purpose); fd.append("description", desc);
           if (reqId) fd.append("request_id", reqId);
-          if (await run(() => api.post(`/controls/${c.id}/evidence`, fd), "Uploaded. Running intake check…")) {
+          const saved=await run(() => api.post(`/controls/${c.id}/evidence`, fd), "Uploaded. Running intake check…");
+          if (saved) {
+            setTrace(saved.id);
             setFile(null); setPurpose("design"); setDesc(""); setReqId(""); (e.target as HTMLFormElement).reset(); refresh(); reloadReq();
           }
         }}>
@@ -147,6 +152,7 @@ export function EvidenceTab({ c, evidence, locked, refresh, onStarted, setup }: 
                     <span className="muted small">{fmtSize(e.size)} · {fmtDate(e.uploaded_at)} · <span className="mono" title={e.sha256}>sha {e.sha256.slice(0, 10)}…</span></span>
                   </div>
                   <div className="row gap nowrap">
+                    <button className="ghost sm" onClick={()=>setTrace(e.id)}>Storage &amp; source map</button>
                     <button className="ghost sm" onClick={() => setView(e.id)}>View</button>
                     <button className="ghost sm" onClick={() => run(() => api.download(`/evidence/${e.id}/download`, e.filename))}>Download</button>
                     {!locked && <button className="ghost sm" onClick={() => run(async () => { await api.post(`/evidence/${e.id}/intake`); refresh(); })}>Re-check</button>}

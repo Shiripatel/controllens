@@ -12,7 +12,7 @@ def inspect_document(raw: bytes, filename: str):
     """Read once at upload. Count source units separately from retained search text."""
     import csv
     name = filename.lower()
-    report = {"version": 1, "warnings": [], "units": [], "truncated": False}
+    report = {"version": 1, "locator_version": 1, "warnings": [], "units": [], "truncated": False}
     warnings = report["warnings"]
     parts = []
     total = 0
@@ -44,7 +44,7 @@ def inspect_document(raw: bytes, filename: str):
             for i, page in enumerate(reader.pages, 1):
                 value = page.extract_text() or ""
                 sparse = len(value.strip()) < 20
-                unit(f"Page {i}", len(value), measure="characters", sparse=sparse)
+                unit(f"Page {i}", len(value), measure="characters", sparse=sparse, offset=total)
                 append(f"[page {i}]\n", True)
                 append(value + "\n")
             weak = sum(x["sparse"] for x in report["units"])
@@ -57,6 +57,7 @@ def inspect_document(raw: bytes, filename: str):
             wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
             try:
                 for ws in wb.worksheets:
+                    sheet_start = total
                     append(f"[sheet {ws.title}]\n", True)
                     rows = data_rows = 0
                     header = []
@@ -73,9 +74,9 @@ def inspect_document(raw: bytes, filename: str):
                         if any(v not in (None, "") for v in values):
                             rows += 1
                             append(f"[row {index}] ", True)
-                            append(" | ".join("" if v is None else str(v) for v in values)+"\n")
+                            append(" | ".join("" if v is None else str(v).replace("\n", " ").replace("\r", " ") for v in values)+"\n")
                     unit(ws.title, rows, measure="nonblank rows incl. header", active=ws == wb.active,
-                         data_rows=data_rows, columns=len(header))
+                         data_rows=data_rows, columns=len(header), offset=sheet_start)
                     if ws == wb.active and (invalid or not data_rows):
                         report["invalid_table"] = True
                         warn("Active sheet needs unique column headers in row 1 and at least one data row for sampling.")

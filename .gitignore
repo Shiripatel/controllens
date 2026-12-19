@@ -7,3 +7,7 @@ __pycache__/
 *.db-*
 backend/storage/
 .pytest_cache/
+
+/demo-data/
+/.demo-venv/
+/ControlLens-Local.zip

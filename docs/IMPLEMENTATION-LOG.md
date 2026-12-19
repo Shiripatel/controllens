@@ -24,3 +24,18 @@ Scope is ITGC testing with local development and synthetic evidence. Append date
 **Limits.** Counts include extracted formatting markers where applicable. PDF pages under 20 characters are flagged heuristically. No local OCR. Excel uses cached cell values and the active sheet for sampling, with row 1 as headers. Embedded objects, macro logic and formula recalculation are outside scope. Character caps remain 200,000 for retained text and 20,000 for live text intake. The model may receive a smaller subset. A successful parse never establishes source completeness or audit sufficiency. PostgreSQL and live provider testing remain open.
 
 **Inputs for the next step.** Continue with synthetic SAP access policies, walkthroughs, tickets and grant exports. For organization-specific validation, obtain sanitized examples, approved testing criteria and expected exceptions. Decide permission for external document processing before any live provider evaluation. Keep credentials out of Git and chat.
+
+
+## DI-02 · 2026-12-19 · Trace an upload to source passages
+
+**Goal.** Follow a synthetic SAP provisioning ticket from upload through storage and supervised design testing. Open APD-01-SAP → Documents. Upload examples/APD-01-Approval.txt as Design / walkthrough. The Storage & source map receipt verifies the original file against its SHA-256 and shows the relative key, database ID and available passages. Reopen it from the file card after restart. The receipt lists available passages, not proof that a model reviewed them all.
+
+**Implementation.** New PDF and workbook extracts record section offsets. The Python window generator respects those offsets, prefers line endings and preserves overlap. Locations use 1-based extracted-text character positions. Workbook row markers describe the range in the retained passage. A source digest, bounds and content determine the passage ID. The supervised design path records the matching window and digest for verified quotes and includes them in workpaper citations. Earlier extracts may rely on inferred page or sheet markers. Repeated quotes can match multiple windows. The locator records the first matching window, not an exact cell reference.
+
+**Storage.** The local demo launcher starts in the extracted project directory, forces offline mock mode and uses demo-data/storage plus demo-data/controllens.db. For a normal source run, defaults are storage and controllens.db under the backend working directory. Docker Compose mounts the evidence volume at /data/storage and PostgreSQL uses pgdata. Removing evidence is a soft delete. Keep uploads out of Git. Use disposable, synthetic records with the demo credentials.
+
+**Local verification.** 29 backend tests passed. New cases cover authenticated access, stable IDs, original file checksums, reconstructing text spans and worksheet boundaries. TypeScript passed. No paid provider required.
+
+**Next.** Evaluate retrieval against a labeled evidence set. Current limits include text truncation, no local OCR, approximate worksheet windows and no cell-level lineage.
+
+**Restart check.** Browser upload of examples/APD-01-Approval.txt on a fresh local database produced E5 and 793 stored characters. After restarting the server, the receipt reopened with the same ID and SHA-256. A byte comparison with the source passed. Windows launcher remains untested on Windows.

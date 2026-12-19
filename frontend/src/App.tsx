@@ -72,7 +72,7 @@ export default function App() {
       <ToastProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/login" element={user ? <Navigate to="/home" /> : <Login />} />
+            <Route path="/login" element={user ? <Navigate replace to={new URLSearchParams(window.location.search).get("demo") === "apd01" ? "/controls/1?view=documents" : "/home"} /> : <Login />} />
             <Route path="/matrix" element={S(<AllControls />)} />
             <Route path="/work" element={S(<Work />)} />
             <Route path="/home" element={S(<Home />)} />

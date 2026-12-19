@@ -34,6 +34,8 @@ def _cites(cits):
     out = []
     for c in cits or []:
         mark = {True: "✓ verified", False: "✗ NOT found in file", None: "? check by eye"}[c.get("verified")]
+        if c.get("chunk_id"):
+            out.append(f'<small>Window {h(c["chunk_id"])} · SHA-256 {h(c["source_sha256"])}</small>')
         out.append(f'<div class="cite"><span class="mono">{h(str(c.get("evidence_id")))}</span> '
                    f'{h(c.get("locator") or "")} “{h(c.get("excerpt") or "")}” <span class="muted">[{mark}]</span></div>')
     return "".join(out) or '<span class="muted">No evidence cited</span>'

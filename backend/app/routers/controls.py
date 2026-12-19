@@ -619,3 +619,20 @@ def suggest_plan(cid: int, body: BriefInput, db: Session = Depends(get_db), user
                                            "model": result.model})
     db.commit()
     return dict(proposal, provider=result.provider)
+
+
+
+@router.get("/evidence/{evid}/source-map")
+def evidence_source_map(evid: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from ..source_map import source_windows
+    e = db.get(Evidence, evid)
+    if not e or e.deleted:
+        raise HTTPException(404, "Evidence not found")
+    c = get_control(db, e.control_id, user)
+    path = Path(e.storage_path)
+    if not path.is_file():
+        raise HTTPException(410, "Stored file is missing")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != e.sha256:
+        raise HTTPException(409, "File integrity check failed. Do not rely on this copy.")
+    return {"key": f"{c.engagement_id}/{c.id}/{path.name}", "sha256": e.sha256,
+            "provider": provider_name(), "windows": list(source_windows(e))}

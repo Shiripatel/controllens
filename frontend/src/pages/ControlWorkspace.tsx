@@ -39,7 +39,7 @@ export default function ControlWorkspace() {
   useEffect(() => {
     chooseAgent(null); setSetup(null);setConfirmed(undefined); setLeftOpen(false); setRightOpen(false);
     const view = new URLSearchParams(search).get("view");
-    setTab(view === "requests" ? "requests" : "agents");
+    setTab(view === "requests" ? "requests" : view === "documents" ? "evidence" : "agents");
     setAgent(view === "design" || view === "operating" ? view : null);
     setViewing(null);
   }, [cid, search]);
@@ -505,7 +505,7 @@ function DesignResult({ r, c }: any) {
               <div className="res-detail">
                 {a.downgraded && <div className="warn-text small">Lowered by the citation check: the quote could not be verified.</div>}
                 <div><b>Audit rationale</b> · {a.reasoning}</div>
-                {a.passages?.length>0&&<details><summary>Retrieved passages ({a.passages.length})</summary>{a.passages.map((p:any,i:number)=><p key={i}>E{p.id} · {p.location} · {p.terms.join(", ")||"Short document"}</p>)}</details>}
+                {a.passages?.length>0&&<details><summary>Retrieved passages ({a.passages.length})</summary>{a.passages.map((p:any,i:number)=><p key={i}>E{p.id} · {p.location} · {p.chunk_id} · {p.terms.join(", ")||"Short document"}</p>)}</details>}
                 <Citations list={a.citations} />
               </div>
             )}

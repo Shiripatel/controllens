@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from fastapi import HTTPException
 from pydantic import BaseModel
+from ..source_map import source_windows
 from .common import control_block, input_hash, keywords
 
 
@@ -32,7 +33,7 @@ def preview(c, files):
             if parts and parts[0]["terms"]:
                 part = parts[0]
                 start = max(0, part["text"].lower().index(part["terms"][0])-40)
-                leads.append(dict(id=e.id, location=part["location"],
+                leads.append(dict(id=e.id, location=part["location"], chunk_id=part["chunk_id"],
                                   excerpt=part["text"][start:start+220], terms=part["terms"]))
         rows.append(dict(attribute_id=attr["id"], text=attr["text"], candidates=leads,
                          evidence_ids=[x["id"] for x in leads], procedures=c.design_procedures))
@@ -59,28 +60,16 @@ def approve(c, files, approval, user):
                 approved_at=datetime.now(timezone.utc).isoformat(), context=control_block(c))
 
 
-def chunks(text, size=1400, overlap=160):
-    """Bounded character windows with overlap, never crossing PDF page or sheet markers."""
-    import re
-    markers = list(re.finditer(r"(?m)^\[(page \d+|sheet [^\n]+)\]\s*$", text))
-    boundaries = [(0, "Text")] + [(m.start(), m[1]) for m in markers] + [(len(text), "")]
-    for (start, label), (end, _) in zip(boundaries, boundaries[1:]):
-        while start < end:
-            stop = min(start + size, end)
-            yield f"{label} · chars {start+1}-{stop}", text[start:stop]
-            if stop == end:
-                break
-            start = stop - overlap
-
-
 def passages(e, query, budget=5000):
     terms = list(dict.fromkeys(keywords(query)))
     ranked = []
-    for loc, text in chunks(e.extracted_text or ""):
+    for window in source_windows(e):
+        text = window["text"]
         hits = [w for w in terms if w in text.lower()]
-        ranked.append((len(hits), loc, text, hits))
+        ranked.append((len(hits), window, hits))
     selected = []
-    for score, loc, text, hits in sorted(ranked, key=lambda x: -x[0]):
+    for score, window, hits in sorted(ranked, key=lambda x: -x[0]):
+        text = window["text"]
         if budget < 1:
             break
         if not score and selected:
@@ -89,6 +78,6 @@ def passages(e, query, budget=5000):
             break
         if len(text) > budget:
             continue
-        selected.append(dict(location=loc, text=text, terms=hits))
+        selected.append(dict(**window, terms=hits))
         budget -= len(text)
     return selected
