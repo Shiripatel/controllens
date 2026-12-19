@@ -342,3 +342,17 @@ def test_approved_design_plan(client, H):
     for a in run["result"]["evaluation"]["attribute_results"]:
         assert all(q["evidence_id"] == f"E{ids[0]}" for q in a["citations"])
     assert "Check approved procedure" in client.get(root+"/workpaper.html",headers=h).text
+
+
+
+def test_ingestion_report_and_population_guard(client, H):
+    h = H["prep"]
+    root = f"/api/controls/{apd01(client, H)['id']}"
+    r = client.post(root+"/evidence", files={"file":("invalid.csv", b"uid,uid\n1,2", "text/csv")},
+                    data={"purpose":"population"}, headers=h)
+    assert r.status_code == 201
+    assert r.json()["extraction_report"]["invalid_table"]
+    assert client.post(root+"/sampling", headers=h,
+                       json={"population_evidence_id": r.json()["id"]}).status_code == 422
+    stored = client.get(root+"/evidence", headers=h).json()
+    assert next(x for x in stored if x["id"] == r.json()["id"])["extraction_report"]["warnings"]

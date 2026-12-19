@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from . import audit
 from .config import get_settings
-from .extraction import extract
+from .extraction import inspect_document
 from .library import DEMO_LIBRARY
 from .models import User, Engagement, EngagementMember, System, Control, Evidence
 from .security import hash_password
@@ -66,9 +66,9 @@ def _add_file(db, c: Control, name, content: str, purpose, user):
     folder.mkdir(parents=True, exist_ok=True)
     p = folder / f"{sha[:16]}_{name}"
     p.write_bytes(raw)
-    text, note = extract(raw, name)
+    text, note, coverage = inspect_document(raw, name)
     db.add(Evidence(control_id=c.id, filename=name, content_type="text/plain", size=len(raw), sha256=sha,
-                    storage_path=str(p), purpose=purpose, extracted_text=text, extraction_note=note,
+                    storage_path=str(p), purpose=purpose, extracted_text=text, extraction_note=note, extraction_report=coverage,
                     uploaded_by=user.id, description="Demo evidence"))
 
 

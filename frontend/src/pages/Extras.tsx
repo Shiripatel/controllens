@@ -1,3 +1,4 @@
+import ExtractionReport from "./ExtractionReport";
 // Evidence tab (with intake check), citation viewer, and the evidence request list.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, fmtDate, fmtSize } from "../api";
@@ -142,7 +143,7 @@ export function EvidenceTab({ c, evidence, locked, refresh, onStarted, setup }: 
                 <div className="row between">
                   <div className="row gap">
                     <span className="mono ref">{e.label}</span><b>{e.filename}</b><Badge v="low" text={e.purpose} />
-                    {e.visual && <Badge v="info" text={c.ai_provider === "mock" ? "image (needs AI key)" : "read as image"} />}
+                    {e.visual && <Badge v="info" text={c.ai_provider === "mock" ? "Manual visual check" : "Visual input"} />}
                     <span className="muted small">{fmtSize(e.size)} · {fmtDate(e.uploaded_at)} · <span className="mono" title={e.sha256}>sha {e.sha256.slice(0, 10)}…</span></span>
                   </div>
                   <div className="row gap nowrap">
@@ -152,6 +153,7 @@ export function EvidenceTab({ c, evidence, locked, refresh, onStarted, setup }: 
                     {!locked && <button className="ghost sm" onClick={() => confirm(`Remove ${e.filename}? The record stays in the audit trail.`) && run(async () => { await api.del(`/evidence/${e.id}`); refresh(); }, "Evidence removed")}>Remove</button>}
                   </div>
                 </div>
+                <ExtractionReport report={e.extraction_report} note={e.extraction_note}/>
                 {e.intake_status === "pending" && <div className="intake muted small"><span className="spark">✦</span> Intake check running…</div>}
                 {e.intake_status === "failed" && <div className="intake warn-text small">Intake check failed: {k.error}</div>}
                 {e.intake_status === "done" && (

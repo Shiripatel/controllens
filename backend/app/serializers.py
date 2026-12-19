@@ -50,7 +50,7 @@ def control(c: Control, full=False):
 def evidence(e: Evidence):
     return {"id": e.id, "label": f"E{e.id}", "filename": e.filename, "content_type": e.content_type,
             "size": e.size, "sha256": e.sha256, "purpose": e.purpose, "description": e.description,
-            "extraction_note": e.extraction_note, "readable": bool(e.extracted_text),
+            "extraction_report": e.extraction_report, "extraction_note": e.extraction_note, "readable": bool(e.extracted_text),
             "visual": _is_visual(e), "intake_status": e.intake_status, "intake": e.intake,
             "uploaded_by": e.uploaded_by, "uploaded_at": e.uploaded_at.isoformat()}
 

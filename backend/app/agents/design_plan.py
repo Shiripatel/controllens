@@ -38,7 +38,7 @@ def preview(c, files):
                          evidence_ids=[x["id"] for x in leads], procedures=c.design_procedures))
     return dict(fingerprint=fingerprint(c, files), rows=rows, risk=c.risk, version=c.row_version,
                 warnings=[f"E{e.id}: {e.extraction_note}" for e in files
-                          if not e.extracted_text or "cut to" in e.extraction_note or "scanned" in e.extraction_note])
+                          if (e.extraction_report or {}).get("warnings") or not e.extracted_text or "cut to" in e.extraction_note or "scanned" in e.extraction_note])
 
 
 def approve(c, files, approval, user):

@@ -1,9 +1,10 @@
+import {readLabels,type Coverage} from "./ExtractionReport";
 import {useContext,useState} from "react";
 import {api,fmtSize,label} from "../api";
 import {Modal,ErrorBox} from "../components/ui";
 import {EvidenceDock} from "./Extras";
 
-type Doc={id:number;filename:string;purpose:string;size:number;readable:boolean;visual:boolean;intake_status:string};
+type Doc={extraction_report?:Coverage;id:number;filename:string;purpose:string;size:number;readable:boolean;visual:boolean;intake_status:string};
 type Mapping={attribute_id:string;text:string;evidence_ids:number[];procedures:string[];candidates:{id:number;location:string;excerpt:string;terms:string[]}[]};
 type Plan={fingerprint:string;version:number;rows:Mapping[];risk:string;warnings:string[]};
 type Props={version?:number;agent:string;cid:number;docs:Doc[];demo:boolean;close:()=>void;manage:()=>void;started:()=>void};
@@ -57,7 +58,7 @@ export function DocumentScope({version,agent,cid,docs,demo,close,manage,started}
    <div className="doc-list">{docs.map(d=>{
     const checked=ids.includes(d.id);
     return <label key={d.id}><input type="checkbox" checked={checked} disabled={review||busy||d.purpose==="population"&&agent==="operating"} onChange={()=>setIds(checked?ids.filter(x=>x!==d.id):[...ids,d.id])}/>
-      <span><b>E{d.id} · {d.filename}</b><small>{label(d.purpose)} · {fmtSize(d.size)} · {d.purpose==="population"&&agent==="operating"?"Use Sampling for population data":d.readable?"Text available":d.visual?"Visual document":"No extracted text"}</small></span>
+      <span><b>E{d.id} · {d.filename}</b><small>{label(d.purpose)} · {fmtSize(d.size)} · {d.purpose==="population"&&agent==="operating"?"Use Sampling for population data":d.extraction_report?readLabels[d.extraction_report.status]:"Legacy file · check coverage"}</small></span>
       <small>Intake · {label(d.intake_status)}</small>
     </label>})}</div>
     {!review&&!support&&<div className="warn-text">Select at least one supporting document. A population alone cannot support a conclusion.</div>}

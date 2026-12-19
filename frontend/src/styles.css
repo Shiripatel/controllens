@@ -809,3 +809,9 @@ ol.live li.running { color: var(--accent); }
 .brief-foot .primary { padding:10px 20px; }
 .brief summary { cursor:pointer; }
 .brief>* { min-width:0; }
+
+
+.read-report { font-size:12px; border-top:1px solid #e0e8ee; margin-top:10px; padding:10px 0 0; }
+.read-report summary { cursor:pointer; color:#486076; }
+.read-units { max-height:165px; overflow:auto; }
+.read-units div { background:#f3f7fa; padding:6px 10px; display:flex; justify-content:space-between; gap:12px; margin:3px 0; flex-wrap:wrap; }

@@ -18,7 +18,7 @@ from ..agents.llm import provider_name
 from ..agents.runner import execute
 from ..config import get_settings
 from ..db import get_db
-from ..extraction import extract, ALLOWED_EXT
+from ..extraction import inspect_document, ALLOWED_EXT
 from ..library import FREQUENCIES
 from ..models import (EvidenceRequest, Control, Evidence, Sample, AgentRun, ReviewNote, Exception_, SignOff, User,
                       AuditLog)
@@ -165,16 +165,16 @@ async def upload(cid: int, bg: BackgroundTasks, file: UploadFile = File(...), pu
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{sha[:16]}_{fname}"
     path.write_bytes(raw)
-    text, note = extract(raw, fname)
+    text, note, coverage = inspect_document(raw, fname)
     e = Evidence(control_id=cid, filename=fname, content_type=file.content_type or "application/octet-stream",
                  size=len(raw), sha256=sha, storage_path=str(path), purpose=purpose,
-                 description=description, extracted_text=text, extraction_note=note, uploaded_by=user.id)
+                 description=description, extracted_text=text, extraction_note=note, extraction_report=coverage, uploaded_by=user.id)
     db.add(e)
     db.flush()
     workflow.invalidate(db, c, "design" if purpose in ("design", "general") else "operating", user,
                         f"Evidence E{e.id} added")
     _log(db, user, "evidence.uploaded", c, {"file": fname, "sha256": sha, "size": len(raw),
-                                            "purpose": purpose}, entity="evidence", entity_id=e.id)
+                                            "purpose": purpose, "extraction": coverage["status"], "stored_chars": coverage["stored"]}, entity="evidence", entity_id=e.id)
     if req:
         req.evidence_ids = list(req.evidence_ids or []) + [e.id]
         if req.status == "open":
@@ -272,7 +272,17 @@ def make_sample(cid: int, body: SampleIn, db: Session = Depends(get_db), user: U
         ev = db.get(Evidence, body.population_evidence_id)
         if not ev or ev.control_id != cid or ev.deleted:
             raise HTTPException(404, "Population file not found on this control")
-        rows = parse_population(Path(ev.storage_path).read_bytes(), ev.filename)
+        raw = Path(ev.storage_path).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != ev.sha256:
+            raise HTTPException(409, "The source file differs from the uploaded population.")
+        report = ev.extraction_report or inspect_document(raw, ev.filename)[2]
+        if (not ev.filename.lower().endswith((".csv", ".xlsx", ".xlsm"))
+                or report.get("invalid_table") or report.get("status") in ("failed", "empty")):
+            raise HTTPException(422, "Use a readable CSV or workbook with unique headers and aligned data rows.")
+        try:
+            rows = parse_population(raw, ev.filename)
+        except Exception as exc:
+            raise HTTPException(422, "Could not parse the source population. Verify its format.") from exc
         if not rows:
             raise HTTPException(422, "Population file has no rows (needs a header row and data)")
         size, rationale = sample_size(c.frequency, c.risk_rating, len(rows))

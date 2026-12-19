@@ -118,6 +118,7 @@ class Evidence(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     extracted_text: Mapped[str] = mapped_column(Text, default="")
     extraction_note: Mapped[str] = mapped_column(String(255), default="")
+    extraction_report: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)  # soft delete, keeps the record

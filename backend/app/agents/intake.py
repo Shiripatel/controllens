@@ -1,7 +1,5 @@
 """Evidence intake check. Runs once per file, right after upload, so the team knows
 early whether the file is usable and which attributes it supports."""
-import csv
-import io
 import logging
 import re
 
@@ -31,14 +29,25 @@ DATE = re.compile(r"\b(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[ -/](?:Jan|Feb|Mar|
 
 
 def _population_profile(e: Evidence) -> dict:
-    rows = list(csv.reader(io.StringIO(e.extracted_text))) if e.filename.lower().endswith(".csv") else []
-    cols = rows[0] if rows else []
-    n = max(0, len(rows) - 1)
-    issues = [] if n else ["Could not count rows; check the file has a header row and data"]
-    return {"doc_type": "population listing", "summary": f"Population file with {n} rows and columns: {', '.join(cols[:12])}." if n
-            else "Population file.", "period_covered": "see date columns", "system_identified": "not stated",
-            "supports_attributes": [], "quality_issues": issues + ["Document how this listing was produced "
-            "(report name, filters, run date) to support completeness"], "rows": n, "columns": cols}
+    report = e.extraction_report or {}
+    if report:
+        summary = "Population requires manual validation."
+        n = None
+        if report["kind"] == "CSV" and report["units"]:
+            n = report["units"][0]["count"]
+            summary = f"Original CSV contains {n} nonblank data rows."
+        for unit in report["units"]:
+            if unit.get("active"):
+                n = unit["data_rows"]
+                summary = f"Active sheet {unit['label']} contains {n} nonblank data rows."
+        return {"doc_type": "population listing", "summary": summary, "rows": n,
+                "columns": report.get("headers", []), "period_covered": "Verify against source",
+                "system_identified": "Not verified", "supports_attributes": [],
+                "quality_issues": ["Reconcile the original report, filters and control totals before sampling."]}
+    return {"doc_type": "population listing", "summary": "Legacy population. Full source count unavailable.",
+            "period_covered": "Verify against source", "system_identified": "Not verified",
+            "supports_attributes": [], "quality_issues": ["Reconcile the original population manually."],
+            "rows": None, "columns": []}
 
 
 def _mock(e: Evidence, c: Control) -> dict:
@@ -72,6 +81,8 @@ def analyze(evidence_id: int):
             return
         c = db.get(Control, e.control_id)
         try:
+            if (e.extraction_report or {}).get("status") in ("failed", "empty"):
+                raise ValueError("No usable text extracted. Review or replace the original document.")
             if e.purpose == "population":
                 data, model = _population_profile(e), "code"
             else:

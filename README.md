@@ -41,6 +41,10 @@ The scenario follows eight SAP access grants. T004 was approved late. T007 initi
 
 [Sample workpaper](docs/demo/ControlLens-Sample-Workpaper.pdf) · [Review screenshot](docs/demo/ControlLens-Rationale.png)
 
+## Document intelligence
+
+[Implementation log, local checks and remaining decisions](docs/IMPLEMENTATION-LOG.md)
+
 ## Dashboard
 
 The landing page groups open evidence requests by due date and shows pending reviews by time waiting. Select **Testing & my work** for the heatmap, agent queues and work lists. Sign-off age measures elapsed calendar days since preparation, not a contractual deadline.
